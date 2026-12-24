@@ -113,13 +113,33 @@ right otherwise still gave amounts 1,000 times too small, such as "$4.24 million
 
 To be fair to the original:
 
-- This app was adjusted using these same questions, and the original wasn't. That favours this app.
+- This app was adjusted using these same questions, and the original wasn't. That favours this app. The next section tests both on new questions.
 - The original is built for any CSV or Excel file and was written for GPT-4o. This app only answers questions about this one page.
 - It handled many questions well, including the quarterly trend and both questions the data can't answer.
 - Almost half of its cost came from one question. It has no limit on how many rows a query returns, and it doesn't use prompt caching.
 - Its questions ran four at a time and this app's ran one at a time, so the times are only a rough guide.
 
 `evals/compare_with_original.py` runs this comparison and lists every change made to the original.
+
+### Ten new questions
+
+Because of that first limit, both apps were then asked [ten new questions](evals/NEW_QUESTIONS.md), mostly peer analysis, written after this app was
+finished. Nothing in this app was changed between writing them and running them, and each app was run once, on 2026-12-24 with Haiku 5.5.
+
+| | This app | Original app |
+| --- | ---: | ---: |
+| Correct after reading every answer | 10 of 10 | 8 of 10 |
+| Correct if amounts must also be in the right units | 10 of 10 | 7 of 10 |
+| Cost (US$) | 0.020 | 0.096 |
+| Average time | 6.4 s | 11.1 s |
+
+- **What the original got wrong:** in question 32 it added OSFI's industry total to the companies again. In question 30 it named the right company, but
+  counted investment grade federal bonds as below investment grade because of OSFI's wrong label. In question 33 it gave billions as millions.
+- **What it got right:** the rankings, shares and growth rates in the peer questions, and it correctly declined the question the data can't answer.
+- **This app's side remarks weren't all right.** In question 31 it counted 18 companies correctly but named the wrong one as the smallest. In question 25
+  it said no quarter was named when one was. In question 27 it suggested a renamed company was probably a different one. These are left as they
+  are, because fixing them would mean the app was adjusted on these questions too.
+- Ten questions is a small sample, and they were drafted by the same assistant that helped build this app, then approved by the author.
 
 ## Credit
 
