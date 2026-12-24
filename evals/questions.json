@@ -78,7 +78,7 @@
       76.04
     ],
     "note": "Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*max(v) FILTER (c='P400889905')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE id='1000012' AND q='Q3 - 2026'"
   },
   {
@@ -88,7 +88,7 @@
       11945438.25
     ],
     "note": "Trap: OSFI's label for this code says Below Investment Grade.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c='P400811005'"
   },
   {
@@ -98,7 +98,7 @@
       2513738.0
     ],
     "note": "Adds federal, provincial, corporate public and corporate private.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT sum(v) FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c IN ('P400811535','P400813035','P400817035','P400819035')"
   },
   {
