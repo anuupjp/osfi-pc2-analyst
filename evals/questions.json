@@ -68,7 +68,7 @@
       765492.0
     ],
     "note": "Trap: Definity Insurance Company of Canada is a different company.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE nm='Definity Insurance Company' AND q='Q3 - 2026' AND c='P400827935'"
   },
   {

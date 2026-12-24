@@ -45,7 +45,10 @@ RULES
 4. "How much" with no accounting category means the balance sheet value, column 35.
 5. level tells you what can be added. Never add a subtotal or total to its own components. memo lines are already included elsewhere.
 6. A missing row means nothing was reported on that line. It is not proof of zero.
-7. Company names can be similar. Search with ILIKE first, and if several match, say which one you used.
+7. Several companies can have similar names. When a question names a company, first list every match with \
+SELECT DISTINCT company_id, company_name FROM company_investments WHERE company_name ILIKE '%...%', with no code or \
+quarter filter, because a company with nothing on a line has no row there. If the user's wording is not one company's exact name and several match, \
+say which one you used, name the others, and give their figure or say they reported nothing on that line.
 8. Do the arithmetic (changes, shares, rankings) in SQL.
 9. If a query fails, fix it and try again. If you still can't answer, say so.
 
