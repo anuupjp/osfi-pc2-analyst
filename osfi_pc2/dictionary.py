@@ -43,7 +43,7 @@ COLUMNS = {
     "05": ("FVTPL", "Fair value through profit or loss"),
     "10": ("FVOCI", "Fair value through other comprehensive income"),
     "15": ("Column 15", "Hedges"),
-    "20": ("Column 20", "Column 20 of page 40.08"),
+    "20": ("Column 20", "Hedged items in cash flow hedges"),
     "25": ("Fair value option", "Fair value option, or investment properties at fair value"),
     "30": ("Amortized cost", "Amortized cost"),
     "35": ("Balance sheet value", "Total balance sheet value, columns 05+10+15+20+25+30"),

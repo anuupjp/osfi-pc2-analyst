@@ -33,6 +33,10 @@ Haiku 5.5 is the default model to keep the cost low.
 - **Figures:** the app warns when an answer contains a dollar amount or percentage that no query returned.
 - **Scope:** Claude is told to say when something isn't in the data.
 
+## What the codes mean
+
+[DEFINITIONS.md](DEFINITIONS.md) explains every row and column of page 40.08 in plain English. It is this project's reading, not official OSFI wording.
+
 ## Known issues in the data
 
 - On page 40.08 the Canadian companies add up to more than OSFI's Canadian total. Parents and subsidiaries reporting

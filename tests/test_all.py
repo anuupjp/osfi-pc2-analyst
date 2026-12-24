@@ -269,6 +269,12 @@ def test_all_quarters_table_matches_the_data(con):
     assert total["Q1 2023"] == 58887085 and total["Q3 2026"] == 82648577.31
 
 
+@needs_db
+def test_definitions_page_is_up_to_date(con):
+    from osfi_pc2.definitions import PAGE_PATH, build
+    assert PAGE_PATH.read_text("utf-8") == build(con), "Run python -m osfi_pc2.definitions"
+
+
 # ---- the app itself
 
 @needs_db
