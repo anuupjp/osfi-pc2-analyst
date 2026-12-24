@@ -20,7 +20,8 @@ def number_in_text(want, text):
         step = (10 ** -len(raw.split(".")[1]) if "." in raw else 1) * (scale or 1)
         got = float(raw) * (scale or 1)
         for target in [want * 1000] if scale else [want, want * 1000]:
-            if abs(got - target) <= step / 2 + 1e-6 and step <= max(target * 0.01, 1):
+            slack = max(step / 2, 0.005 if not scale else 0)  # expected values are held to 2 decimals
+            if abs(got - target) <= slack + 1e-6 and step <= max(target * 0.01, 1):
                 return True
     return False
 

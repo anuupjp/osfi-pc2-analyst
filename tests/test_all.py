@@ -181,6 +181,7 @@ def test_number_matching():
     for bad in ("82.7 billion", "80.39 billion", "C$83 billion-ish 2026", "82.65 million"):
         assert not number_in_text(want, bad), bad
     assert number_in_text(76.04, "76.0%") and not number_in_text(76.04, "77%")
+    assert number_in_text(0.14, "0.139%") and not number_in_text(0.14, "0.13%") and not number_in_text(0.14, "0.149%")
 
 
 def test_grading():

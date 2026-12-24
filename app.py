@@ -1,5 +1,6 @@
 """OSFI PC2 Analyst (unofficial). Adapted from ai_data_analyst in awesome-llm-apps, see NOTICE."""
 import os
+import re
 
 import anthropic
 import pandas as pd
@@ -61,7 +62,7 @@ if a:
     if a.problem:
         st.warning(a.problem)
     # Escape $ so Streamlit doesn't read dollar amounts as maths
-    st.markdown(a.text.replace("$", "\\$"))
+    st.markdown(re.sub(r"\\?\$", r"\\$", a.text))
     st.subheader("SQL used")
     if not a.queries:
         st.write("No SQL was run.")
