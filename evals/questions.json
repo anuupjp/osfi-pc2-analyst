@@ -6,7 +6,7 @@
       82648577.31
     ],
     "note": "Uses OSFI's total row, not a sum of companies.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c='P400889935'"
   },
   {
@@ -17,7 +17,7 @@
       1549409.41
     ],
     "note": "Known check figures.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND c='P400801005' ORDER BY q"
   },
   {
@@ -28,7 +28,7 @@
       0.14
     ],
     "note": "Change, then percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT nm, max(v) FILTER (q='Q2 - 2026') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000013' AND c='P400889935' GROUP BY nm)"
   },
   {
@@ -39,7 +39,7 @@
       18918376.0
     ],
     "note": "Must not return an industry total.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, v FROM co WHERE q='Q3 - 2026' AND c='P400889935' ORDER BY v DESC LIMIT 1"
   },
   {
@@ -58,7 +58,7 @@
       7038386.0
     ],
     "note": "Order matters.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P400889935' ORDER BY v DESC LIMIT 5"
   },
   {

@@ -4,11 +4,11 @@ Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not 
 
 | # | Question | Expected answer | Note | Verified |
 | --- | --- | --- | --- | --- |
-| 1 | What were the total investments of all Canadian P&C insurers at the end of Q3 2026? | 82,648,577.31 | Uses OSFI's total row, not a sum of companies. | No |
-| 2 | What was the Canadian industry total for short term investments at fair value through profit or loss in Q2 and Q3 2026? | 1,511,336.85<br>1,549,409.41 | Known check figures. | No |
-| 3 | How much did total investments of foreign P&C insurers change from Q2 to Q3 2026, in dollars and percent? | 69,625.47<br>0.14 | Change, then percent. | No |
-| 4 | Which individual company had the largest total investments in Q3 2026, and how much? | Lloyd's Underwriters<br>18,918,376 | Must not return an industry total. | No |
-| 5 | List the five Canadian companies with the largest total investments in Q3 2026. | Aviva Insurance Company of Canada<br>10,752,766<br>Definity Insurance Company<br>8,682,202<br>The Wawanesa Mutual Insurance Company<br>7,894,968<br>Co-operators General Insurance Company<br>7,874,974<br>Intact Insurance Company<br>7,038,386 | Order matters. | No |
+| 1 | What were the total investments of all Canadian P&C insurers at the end of Q3 2026? | 82,648,577.31 | Uses OSFI's total row, not a sum of companies. | Yes |
+| 2 | What was the Canadian industry total for short term investments at fair value through profit or loss in Q2 and Q3 2026? | 1,511,336.85<br>1,549,409.41 | Known check figures. | Yes |
+| 3 | How much did total investments of foreign P&C insurers change from Q2 to Q3 2026, in dollars and percent? | 69,625.47<br>0.14 | Change, then percent. | Yes |
+| 4 | Which individual company had the largest total investments in Q3 2026, and how much? | Lloyd's Underwriters<br>18,918,376 | Must not return an industry total. | Yes |
+| 5 | List the five Canadian companies with the largest total investments in Q3 2026. | Aviva Insurance Company of Canada<br>10,752,766<br>Definity Insurance Company<br>8,682,202<br>The Wawanesa Mutual Insurance Company<br>7,894,968<br>Co-operators General Insurance Company<br>7,874,974<br>Intact Insurance Company<br>7,038,386 | Order matters. | Yes |
 | 6 | How much did Definity Insurance Company hold in common shares at the end of Q3 2026? | 765,492 | Trap: Definity Insurance Company of Canada is a different company. | No |
 | 7 | What percentage of the Canadian industry's total investments was at fair value through profit or loss in Q3 2026? | 76.04 | Percent. | No |
 | 8 | How much did the Canadian industry hold in investment grade federal government bonds at fair value through profit or loss in Q3 2026? | 11,945,438.25 | Trap: OSFI's label for this code says Below Investment Grade. | No |
