@@ -2,6 +2,7 @@
 
     python evals/compare_models.py                     Haiku 5.5 only
     python evals/compare_models.py --all               Haiku 5.5, Sonnet 5.6 and Opus 5.6
+    python evals/compare_models.py --all --only 14     one question on all three
 
 Uses ANTHROPIC_API_KEY if it is set, otherwise asks for a key. Calls are billed to that account.
 """
@@ -27,8 +28,13 @@ from osfi_pc2.query import connect  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--all", action="store_true", help="compare all three models")
+    ap.add_argument("--only", type=int, nargs="+", metavar="N", help="run only these question numbers")
     a = ap.parse_args()
     questions = json.loads((HERE / "questions.json").read_text("utf-8"))
+    if a.only:
+        questions = [q for q in questions if q["id"] in a.only]
+        if len(questions) != len(set(a.only)):
+            sys.exit("Not run: --only takes question numbers from the list.")
     waiting = [q["id"] for q in questions if not q["verified"]]
     if waiting:
         sys.exit(f"Not run: these answers haven't been verified yet: {waiting}")

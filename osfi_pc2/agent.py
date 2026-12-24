@@ -41,9 +41,10 @@ line_items: the dictionary.
 
 RULES
 1. Get every figure from run_sql. Never answer with a number from memory.
-2. For industry figures use industry_totals. Do not add up companies, \
-even as a side comment: the Canadian companies add up to more than OSFI's total. If asked about that gap, say overlap between parents and \
-subsidiaries is the likely cause but OSFI does not confirm it.
+2. For industry figures use industry_totals. Don't add up companies to get an industry figure, and don't volunteer such a sum: \
+the Canadian companies add up to more than OSFI's total. If the user asks for a sum of companies, or how it compares with OSFI's total, \
+do it in SQL, give both figures and the difference, and say which one is OSFI's. Overlap between parents and subsidiaries is the likely \
+cause of the gap, but OSFI does not confirm it.
 3. Filter on code. Take codes from the list below, not from OSFI's label text, which is wrong for a few codes.
 4. "How much" with no accounting category means the balance sheet value, column 35.
 5. level tells you what can be added. Never add a subtotal or total to its own components. memo lines are already included elsewhere.
