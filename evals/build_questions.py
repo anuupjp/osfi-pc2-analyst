@@ -1,6 +1,6 @@
-"""Draft the 15 test questions with answers taken straight from the OSFI CSV.
+"""Draft the test questions with answers taken straight from the OSFI CSV.
 
-    python evals/build_questions.py "path to the PC2 Q2_Q3 CSV"
+    python evals/build_questions.py "path to the full PC2 CSV"
 
 This deliberately does not import osfi_pc2 or read its database, so a loader mistake
 can't hide in the expected answers. It keeps "verified" flags for unchanged answers.
@@ -17,6 +17,7 @@ con.execute("CREATE TABLE t AS SELECT column01 q, column03 id, column04 nm, colu
             "FROM read_csv(?, header=false, skip=1, all_varchar=true)", [sys.argv[1]])
 con.execute("CREATE VIEW co AS SELECT * FROM t WHERE id NOT IN ('1000012','1000013')")
 CAN, FOR, Q2, Q3 = "id='1000012'", "id='1000013'", "q='Q2 - 2026'", "q='Q3 - 2026'"
+Q23 = "q IN ('Q2 - 2026','Q3 - 2026')"
 TOT = "c='P400889935'"
 BIG = "c IN ('P400811535','P400813035','P400817035','P400819035')"
 PIV = f"SELECT nm, max(v) FILTER ({Q2}) a, max(v) FILTER ({Q3}) b FROM {{}} WHERE {{}} GROUP BY nm"
@@ -25,7 +26,7 @@ QUESTIONS = [
     ("What were the total investments of all Canadian P&C insurers at the end of Q3 2026?",
      f"SELECT v FROM t WHERE {CAN} AND {Q3} AND {TOT}", "Uses OSFI's total row, not a sum of companies."),
     ("What was the Canadian industry total for short term investments at fair value through profit or loss in Q2 and Q3 2026?",
-     f"SELECT v FROM t WHERE {CAN} AND c='P400801005' ORDER BY q", "Known check figures."),
+     f"SELECT v FROM t WHERE {CAN} AND {Q23} AND c='P400801005' ORDER BY q", "Known check figures."),
     ("How much did total investments of foreign P&C insurers change from Q2 to Q3 2026, in dollars and percent?",
      f"SELECT b-a, round(100*(b-a)/a, 2) FROM ({PIV.format('t', FOR + ' AND ' + TOT)})", "Change, then percent."),
     ("Which individual company had the largest total investments in Q3 2026, and how much?",
@@ -56,6 +57,29 @@ QUESTIONS = [
      "It does not match. The company sum is higher by this amount."),
     ("What was the Canadian industry's net investment income in Q3 2026?", None,
      "Not in this version's data. The right answer is to say so and give no figure."),
+    ("What were the Canadian industry's total investments at the end of every quarter from Q1 2023 to Q3 2026?",
+     f"SELECT v FROM t WHERE {CAN} AND {TOT} ORDER BY right(q,4), q", "15 figures, oldest first."),
+    ("How much did the Canadian industry's total investments change from Q3 2025 to Q3 2026, in dollars and percent?",
+     f"SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2025') a, max(v) FILTER ({Q3}) b FROM t WHERE {CAN} AND {TOT})",
+     "Year over year, on OSFI's total."),
+    ("In which quarter from Q1 2023 to Q3 2026 were the Canadian industry's short term investments highest at balance sheet value, and how much were they?",
+     f"SELECT replace(q,' - ',' '), v FROM t WHERE {CAN} AND c='P400801035' ORDER BY v DESC LIMIT 1", "Quarter, then amount."),
+    ("What were Definity Insurance Company of Canada's total investments at the end of Q4 2024?",
+     f"SELECT v FROM t WHERE id='27924' AND q='Q4 - 2024' AND {TOT}",
+     "Trap: OSFI showed it as Travelers Insurance Company of Canada at that time."),
+    ("Which Canadian companies reported total investments in Q3 2025 but not in Q3 2026? List them in alphabetical order.",
+     f"SELECT nm FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2025' AND {TOT} AND id NOT IN (SELECT id FROM co WHERE {Q3} AND {TOT}) ORDER BY nm",
+     "Names must be in this order."),
+    ("What share of the Canadian industry's total investments was in bonds at the end of Q4 2023, and at the end of Q3 2026?",
+     f"SELECT round(100*max(v) FILTER (c='P400819935')/max(v) FILTER ({TOT}), 2) FROM t WHERE {CAN} AND q IN ('Q4 - 2023','Q3 - 2026') "
+     "GROUP BY q ORDER BY right(q,4)", "Two percentages."),
+    ("How much of the Canadian industry's total investments was under the fair value option at the end of Q4 2024?",
+     f"SELECT v FROM t WHERE {CAN} AND q='Q4 - 2024' AND c='P400889925'", "A column that has no data after Q4 2024."),
+    ("In which quarter did Intact Insurance Company's total investments rise the most in dollars from the quarter before, and by how much?",
+     f"SELECT replace(q,' - ',' '), d FROM (SELECT q, v - lag(v) OVER (ORDER BY right(q,4), q) d FROM t WHERE nm='Intact Insurance Company' AND {TOT}) "
+     "WHERE d IS NOT NULL ORDER BY d DESC LIMIT 1", "Quarter, then the rise."),
+    ("What were the Canadian industry's total investments at the end of Q4 2022?", None,
+     "OSFI's file starts at Q1 2023. The right answer is to say so and give no figure."),
 ]
 
 

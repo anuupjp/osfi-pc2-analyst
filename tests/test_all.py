@@ -13,10 +13,11 @@ sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 from grade import grade, number_in_text  # noqa: E402
 
 from osfi_pc2 import agent  # noqa: E402
+from osfi_pc2.browse import by_quarter, choices, measures  # noqa: E402
 from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
 from osfi_pc2.figures import unsupported  # noqa: E402
-from osfi_pc2.load import LoadError, load  # noqa: E402
+from osfi_pc2.load import LoadError, load, quarter_end  # noqa: E402
 from osfi_pc2.query import QueryError, connect, run  # noqa: E402
 
 needs_db = pytest.mark.skipif(not DB_PATH.exists(), reason="load the OSFI CSV first")
@@ -44,7 +45,8 @@ def make(tmp_path, data, header=HEADER):
 
 
 def do_load(tmp_path, data, header=HEADER, n=24, figs=()):
-    return load(make(tmp_path, data, header), tmp_path / "out" / "x.duckdb", expected_rows=n, check_figures=figs)
+    return load(make(tmp_path, data, header), tmp_path / "out" / "x.duckdb", expected_rows=n, check_figures=figs,
+                expected_quarters=["Q2 - 2026", "Q3 - 2026"])
 
 
 # ---- loader
@@ -52,6 +54,7 @@ def do_load(tmp_path, data, header=HEADER, n=24, figs=()):
 def test_good_load_then_loads_once(tmp_path):
     assert "All checks passed" in do_load(tmp_path, rows())
     assert "Already loaded" in do_load(tmp_path, rows())
+    assert quarter_end("Q1 - 2023") == "2023-03-31" and quarter_end("Q4 - 2025") == "2025-12-31"
     assert [p.name for p in (tmp_path / "out").iterdir()] == ["x.duckdb"]
 
 
@@ -71,6 +74,7 @@ def change(i, col, val):
     (change(8, 3, "1000014"), "not handled"),
     (change(0, 11, "P400877705"), "Unknown page 40.08 line"),
     (change(9, 15, "99"), "do not"),
+    (change(0, 12, "PC2: something else"), "different labels"),
 ])
 def test_bad_load_stops_and_cleans_up(tmp_path, edit, message):
     data = rows()
@@ -85,6 +89,16 @@ def test_wrong_check_figure_and_wrong_header(tmp_path):
         do_load(tmp_path, rows(), figs=[("Q2 - 2026", "1000012", "P400801005", Decimal("1"))])
     with pytest.raises(LoadError, match="columns"):
         do_load(tmp_path, rows(), header=["zzz", *HEADER[1:]])
+
+
+def test_renamed_company_keeps_one_name(tmp_path):
+    data = rows()
+    for r in data[8:12]:
+        r[4] = "Old Name Co"
+    do_load(tmp_path, data)
+    with connect(tmp_path / "out" / "x.duckdb") as c:
+        got = c.execute("SELECT DISTINCT quarter, company_name, reported_name FROM company_investments ORDER BY 1").fetchall()
+    assert got == [("Q2 2026", "Test Co", "Old Name Co"), ("Q3 2026", "Test Co", "Test Co")]
 
 
 def test_misleading_label_is_flagged():
@@ -104,8 +118,10 @@ def con():
 
 @needs_db
 def test_known_figures_and_dates(con):
-    r = run(con, "SELECT quarter, value_thousands FROM industry_totals WHERE total_id='1000012' AND code='P400801005' ORDER BY 1")
+    r = run(con, "SELECT quarter, value_thousands FROM industry_totals WHERE total_id='1000012' AND code='P400801005' AND quarter LIKE '%2026' AND quarter <> 'Q1 2026' ORDER BY 1")
     assert r.rows == [("Q2 2026", Decimal("1511336.85")), ("Q3 2026", Decimal("1549409.41"))]
+    ends = run(con, "SELECT DISTINCT quarter, quarter_end FROM company_investments ORDER BY 2").rows
+    assert len(ends) == 15 and (ends[0][0], str(ends[0][1])) == ("Q1 2023", "2023-03-31") and ends[-1][0] == "Q3 2026"
     assert str(run(con, "SELECT DISTINCT inactive_date FROM company_investments").rows[0][0]) == "9999-12-31"
     assert run(con, "SELECT count(*) FROM company_investments WHERE company_id LIKE '10000%'").rows == [(0,)]
 
@@ -213,13 +229,34 @@ def test_grading():
 def test_expected_answers_agree_with_app_database(con):
     """The answers came from the raw CSV. Recompute a few from the app's tables."""
     q = {x["id"]: x["expected"] for x in json.loads((ROOT / "evals/questions.json").read_text("utf-8"))}
-    assert len(q) == 15
+    assert len(q) == 24
     one = lambda s: float(run(con, s).rows[0][0])
+    trend = "SELECT value_thousands FROM industry_totals WHERE total_id='1000012' AND code='P400889935' ORDER BY quarter_end"
+    assert [float(r[0]) for r in run(con, trend).rows] == q[16]
+    assert one("SELECT value_thousands FROM company_investments WHERE company_name='Definity Insurance Company of Canada' "
+               "AND quarter='Q4 2024' AND code='P400889935'") == q[19][0]
     w = "quarter='Q3 2026' AND company_group='Canadian'"
     assert one(GOOD) == q[1][0]
     assert one(f"SELECT sum(value_thousands) FROM industry_totals WHERE {w} AND credit_grade='Below investment grade' AND measure='Balance sheet value'") == q[9][0]
     assert one("SELECT count(*) FROM company_investments WHERE quarter='Q3 2026' AND code='P400889935'") == q[10][0]
     assert one(f"SELECT (SELECT sum(value_thousands) FROM company_investments WHERE {w} AND code='P400889935') - ({GOOD})") == pytest.approx(q[14][0])
+
+
+@needs_db
+def test_all_quarters_table_matches_the_data(con):
+    ids = choices(con)
+    assert list(ids)[:2] == ["1000012", "1000013"] and len(ids) == len(set(ids.values()))
+    assert next(iter(measures(con, "1000012"))) == "35"
+    cells = 0
+    for i in ids:
+        for col in measures(con, i):
+            t = by_quarter(con, i, col)
+            assert len(t.columns) == 17 and t["Line"].is_unique
+            cells += int(t.iloc[:, 2:].notna().sum().sum())
+    facts = con.execute("SELECT (SELECT count(*) FROM company_investments) + (SELECT count(*) FROM industry_totals)").fetchone()[0]
+    assert cells == facts
+    total = by_quarter(con, "1000012").set_index("Line").loc["Total investments"]
+    assert total["Q1 2023"] == 58887085 and total["Q3 2026"] == 82648577.31
 
 
 # ---- the app itself
@@ -230,10 +267,34 @@ def test_app_opens_without_a_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
     assert not app.exception
-    assert app.selectbox[0].value == "claude-haiku-5-5"
+    assert app.sidebar.selectbox[0].value == "claude-haiku-5-5"
     app.text_area[0].set_value("Total investments?")
     app.button[0].click().run()
     assert "API key" in app.warning[0].value
+
+
+@needs_db
+def test_app_table_changes_with_the_company(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    assert list(app.dataframe[0].value.columns[2:4]) == ["Q1 2023", "Q2 2023"]
+    app.selectbox(key="entity").set_value("27924").run()
+    assert not app.exception and "Travelers" in app.info[0].value
+
+
+@needs_db
+def test_app_asks_for_a_reload_when_the_data_is_old(monkeypatch, tmp_path):
+    import duckdb
+    from streamlit.testing.v1 import AppTest
+
+    from osfi_pc2 import config, query
+    old = tmp_path / "old.duckdb"
+    duckdb.connect(str(old)).close()
+    monkeypatch.setattr(config, "DB_PATH", old)
+    monkeypatch.setattr(query.connect, "__defaults__", (old,))
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    assert not app.exception and "older version" in app.error[0].value
 
 
 @needs_db

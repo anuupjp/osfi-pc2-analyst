@@ -16,6 +16,7 @@ ROWS = {
     "120": ("Bonds", "Government - Provincial", IG, "component"),
     "130": ("Bonds", "Government - Provincial", BIG, "component"),
     "140": ("Bonds", "Municipal, public authority, schools", IG, "component"),
+    "150": ("Bonds", "Municipal, public authority, schools", BIG, "component"),
     "160": ("Bonds", "Corporate - Public", IG, "component"),
     "170": ("Bonds", "Corporate - Public", BIG, "component"),
     "180": ("Bonds", "Corporate - Private", IG, "component"),
@@ -43,19 +44,25 @@ COLUMNS = {
     "10": ("FVOCI", "Fair value through other comprehensive income"),
     "15": ("Column 15", "Hedges"),
     "20": ("Column 20", "Column 20 of page 40.08"),
+    "25": ("Fair value option", "Fair value option, or investment properties at fair value"),
     "30": ("Amortized cost", "Amortized cost"),
-    "35": ("Balance sheet value", "Total balance sheet value, columns 05+10+15+20+30"),
+    "35": ("Balance sheet value", "Total balance sheet value, columns 05+10+15+20+25+30"),
     "60": ("Impaired amount", "Impaired amount before provisions"),
     "65": ("Market value of amortized cost", "Market value of the amortized cost column"),
 }
 
 # How rows roll up. The loader checks these against the data.
 ROLLUPS = {
-    "199": ["110", "115", "120", "130", "140", "160", "170", "180", "190"],
+    "199": ["110", "115", "120", "130", "140", "150", "160", "170", "180", "190"],
     "259": ["220", "230"],
     "299": ["259", "279"],
     "899": ["010", "199", "210", "299", "310", "320"],
 }
+
+# (quarter, id, row) where OSFI's own columns don't add to its balance sheet value. In Q1 2024 one company's
+# corporate private bonds (row 180) have their accounting category reported on the corporate public row (160).
+# Balance sheet values, subtotals and totals are not affected.
+KNOWN_BREAKS = {("Q1 - 2024", i, r) for i in ("28283", "1000013") for r in ("160", "180")}
 
 
 def describe(code: str, osfi_label: str) -> dict:

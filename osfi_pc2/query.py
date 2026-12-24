@@ -12,7 +12,7 @@ TABLES = {"company_investments", "industry_totals", "line_items"}
 TABLE_FUNCTIONS = {"unnest", "range", "generate_series"}
 
 SUM_WARNING = ("This query adds up company figures. On page 40.08 the Canadian companies add up to more than OSFI's "
-               "own Canadian total, probably because parents and subsidiaries both report the same assets. "
+               "own Canadian total in every quarter, probably because parents and subsidiaries both report the same assets. "
                "Use industry_totals for industry figures.")
 
 

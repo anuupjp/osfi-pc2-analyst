@@ -3,12 +3,13 @@
 Ask questions in plain English about public OSFI filings by Canadian P&C insurers. Claude writes the SQL,
 DuckDB runs it, and the app shows both the answer and every query behind it.
 
-Version 1 covers one page of one return: PC2 page 40.08, Summary of investments, for Q2 and Q3 2026.
+It covers one page of one return, PC2 page 40.08 (Summary of investments), for all 15 quarters from Q1 2023 to Q3 2026.
+A second tab shows every line by quarter for any company or the whole industry, without using Claude.
 Not affiliated with or endorsed by OSFI.
 
 ## Set up
 
-Needs Python 3.12 and OSFI's PC2 CSV cut down to Q2 and Q3 2026. The full file is on the
+Needs Python 3.12 and OSFI's full PC2 CSV (about 1.2 GB) from the
 [Open Government portal](https://open.canada.ca/data/en/dataset/4c6c515f-7c44-4bb6-ab56-c5f79f75f705).
 
 ```powershell
@@ -17,6 +18,9 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m osfi_pc2.load "path\to\the\PC2 CSV"
 .venv\Scripts\python -m streamlit run app.py
 ```
+
+The load reads the whole file once, keeps the investment page, and takes a few seconds. If you loaded an earlier version, add `--force`.
+It stops if OSFI has published a newer file, so that new quarters are checked before they are used.
 
 The app uses `ANTHROPIC_API_KEY` if it is set. Otherwise paste a key in the sidebar; it is never saved.
 Haiku 5.5 is the default model to keep the cost low.
@@ -33,7 +37,14 @@ Haiku 5.5 is the default model to keep the cost low.
 
 - On page 40.08 the Canadian companies add up to more than OSFI's Canadian total. Parents and subsidiaries reporting
   the same assets is the likely reason, but OSFI doesn't confirm it. Use the published total for industry figures.
-- A few investment grade federal bond codes carry a "Below Investment Grade" label. The app uses the code and keeps OSFI's label beside it.
+- OSFI's Canadian total falls in Q4 2025, mostly in bonds, while the companies' own figures rise, and the gap between the two stays wider
+  after that. The file doesn't explain it.
+- Six TD and RBC insurers have data only from Q1 2024, which lifts the industry total that quarter.
+- Quarters are fiscal quarters. Quarter-end dates in the app assume a December year-end, but federal insurers may also choose October 31,
+  and those six probably do.
+- Four companies changed name. The app uses the latest name and keeps the one reported each quarter.
+- In Q1 2024 one foreign insurer's corporate private bonds are split by accounting category on the wrong row. Its balance sheet values are fine.
+- Some investment grade federal bond codes carry a "Below Investment Grade" label. The app uses the code and keeps OSFI's label beside it.
 - Values are in thousands of Canadian dollars, from OSFI's P&C return instructions
   ([units](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions),
   [currency](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-ii-filing-requirements)).
@@ -49,6 +60,8 @@ The first needs no API key. The second is billed, and runs only after every answ
 Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 
 ## Results
+
+These are for the first version, which covered Q2 and Q3 2026. The nine questions about trends (16 to 24) have not been run yet.
 
 Run on 2026-12-24: 15 questions, each asked once per model, all answers read by hand as well as scored.
 

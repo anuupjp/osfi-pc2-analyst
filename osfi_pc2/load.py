@@ -1,6 +1,6 @@
 """Load the OSFI PC2 CSV once into a small DuckDB file.
 
-    python -m osfi_pc2.load "path/to/property_and_casualty_companies_quarterly_pc2_2026_Q2_Q3.csv"
+    python -m osfi_pc2.load "path/to/property_and_casualty_companies_quarterly_pc2.csv"
 
 The source file is only read. The database is built under a temporary name and takes its
 final name only after every check passes, so a failed load never leaves a half-built file.
@@ -14,7 +14,7 @@ from pathlib import Path
 import duckdb
 
 from .config import DB_PATH
-from .dictionary import PAGE, ROLLUPS, describe
+from .dictionary import KNOWN_BREAKS, PAGE, ROLLUPS, describe
 
 # Source column position -> short name. The French columns are dropped.
 HEADER_STARTS = ["Fiscal Year", "Fiscal Quarter", "Trimestre", "Id", "Total P&C Companies", "Total Soci",
@@ -24,8 +24,9 @@ KEEP = {0: "fiscal_year", 1: "quarter", 3: "id", 4: "name", 6: "industry_group",
         11: "code", 12: "osfi_label", 14: "inactive_date", 15: "value"}
 
 TOTALS = {"1000012": "Total Canadian Property & Casualty", "1000013": "Total Foreign Property & Casualty"}
-EXPECTED_ROWS = 360_093
-EXPECTED_QUARTERS = ["Q2 - 2026", "Q3 - 2026"]
+# When OSFI publishes a newer file the load stops here. Check the new file, then update these two.
+EXPECTED_ROWS = 2_689_315
+EXPECTED_QUARTERS = [f"Q{q} - {y}" for y in (2023, 2024, 2025, 2026) for q in (1, 2, 3, 4) if (y, q) <= (2026, 3)]
 CHECK_FIGURES = [("Q2 - 2026", "1000012", "P400801005", Decimal("1511336.85")),
                  ("Q3 - 2026", "1000012", "P400801005", Decimal("1549409.41"))]
 
@@ -39,7 +40,12 @@ def need(ok, message):
         raise LoadError(message)
 
 
-def _build(con, csv_path: Path, expected_rows, check_figures):
+def quarter_end(quarter):
+    """'Q3 - 2026' -> '2026-09-30'"""
+    return quarter[-4:] + {"Q1": "-03-31", "Q2": "-06-30", "Q3": "-09-30", "Q4": "-12-31"}[quarter[:2]]
+
+
+def _build(con, csv_path: Path, expected_rows, check_figures, expected_quarters):
     one = lambda sql, *a: con.execute(sql, list(a)).fetchone()[0]
     con.execute("CREATE TEMP TABLE src AS SELECT * FROM read_csv(?, header=true, all_varchar=true, delim=',', quote='\"')",
                 [str(csv_path)])
@@ -54,8 +60,10 @@ def _build(con, csv_path: Path, expected_rows, check_figures):
     n = one("SELECT count(*) FROM pc2")
     if expected_rows is not None:
         need(n == expected_rows, f"Expected {expected_rows:,} rows, found {n:,}")
-    quarters = [r[0] for r in con.execute("SELECT DISTINCT quarter FROM pc2 ORDER BY 1").fetchall()]
-    need(quarters == EXPECTED_QUARTERS, f"Expected quarters {EXPECTED_QUARTERS}, found {quarters}")
+    quarters = [r[0] for r in con.execute("SELECT DISTINCT quarter FROM pc2 ORDER BY right(quarter, 4), quarter").fetchall()]
+    need(quarters == list(expected_quarters), f"Expected quarters {list(expected_quarters)}, found {quarters}")
+    con.execute("CREATE TEMP TABLE quarters (quarter VARCHAR, quarter_end DATE)")
+    con.executemany("INSERT INTO quarters VALUES (?, ?)", [(q, quarter_end(q)) for q in quarters])
     need(one("SELECT count(*) FROM pc2 WHERE return_code IS DISTINCT FROM 'PC2'") == 0, "Found rows that are not PC2")
     bad = one("SELECT count(*) FROM pc2 WHERE try_cast(value AS DECIMAL(24,4)) IS NULL")
     need(bad == 0, f"{bad:,} values are missing or not numbers")
@@ -74,8 +82,11 @@ def _build(con, csv_path: Path, expected_rows, check_figures):
         need(got is not None and got[0] == want, f"Check figure {code} for {i}, {q}: expected {want}, found {got and got[0]}")
 
     # Dictionary, from the codes actually present on page 40.08
-    codes = con.execute("SELECT code, min(osfi_label), count(DISTINCT osfi_label) FROM pc2 WHERE starts_with(code, ?) "
-                        "GROUP BY code ORDER BY code", [PAGE]).fetchall()
+    # OSFI reworded some labels over time: the column list gained "+25" in older quarters, and the investment grade
+    # federal rows were mislabelled from Q4 2024. Any other difference means a code may have changed meaning.
+    codes = con.execute("""SELECT code, arg_max(osfi_label, (quarter_end, osfi_label)),
+        count(DISTINCT replace(replace(osfi_label, '+25+', '+'), 'Below Investment Grade', 'Investment Grade'))
+        FROM pc2 JOIN quarters USING (quarter) WHERE starts_with(code, ?) GROUP BY code ORDER BY code""", [PAGE]).fetchall()
     need(codes, "No page 40.08 rows found")
     con.execute("""CREATE TABLE line_items (code VARCHAR PRIMARY KEY, row_no VARCHAR, col_no VARCHAR, asset_class VARCHAR,
         detail VARCHAR, credit_grade VARCHAR, level VARCHAR, measure VARCHAR, label VARCHAR, osfi_label VARCHAR, label_note VARCHAR)""")
@@ -87,17 +98,18 @@ def _build(con, csv_path: Path, expected_rows, check_figures):
             raise LoadError(str(e)) from e
 
     # Facts. Companies and OSFI totals never share a table.
-    common = """replace(p.quarter, ' - ', ' ') AS quarter,
-        CASE p.quarter WHEN 'Q2 - 2026' THEN DATE '2026-06-30' ELSE DATE '2026-09-30' END AS quarter_end"""
+    # A few companies changed name. company_name is the latest one, so a company has one name across all quarters.
+    con.execute("CREATE TEMP TABLE names AS SELECT id, arg_max(name, quarter_end) AS latest FROM pc2 JOIN quarters USING (quarter) GROUP BY id")
+    common = "replace(p.quarter, ' - ', ' ') AS quarter, d.quarter_end"
     items = "l.code, l.asset_class, l.detail, l.credit_grade, l.level, l.measure, l.label, p.value::DECIMAL(24,4) AS value_thousands"
     group = "split_part(p.industry_group, ' ', 1)"
-    src = "FROM pc2 p JOIN line_items l USING (code)"
-    con.execute(f"""CREATE TABLE company_investments AS SELECT {common}, p.id AS company_id, p.name AS company_name,
+    src = "FROM pc2 p JOIN line_items l USING (code) JOIN quarters d USING (quarter) JOIN names n USING (id)"
+    con.execute(f"""CREATE TABLE company_investments AS SELECT {common}, id AS company_id, n.latest AS company_name, p.name AS reported_name,
         {group} AS company_group, p.inactive_date::DATE AS inactive_date, {items} {src}
-        WHERE p.id NOT IN ('1000012', '1000013') ORDER BY ALL""")
-    con.execute(f"""CREATE TABLE industry_totals AS SELECT {common}, p.id AS total_id, p.name AS total_name,
+        WHERE id NOT IN ('1000012', '1000013') ORDER BY ALL""")
+    con.execute(f"""CREATE TABLE industry_totals AS SELECT {common}, id AS total_id, p.name AS total_name,
         {group} AS company_group, p.inactive_date::DATE AS inactive_date, {items} {src}
-        WHERE p.id IN ('1000012', '1000013') ORDER BY ALL""")
+        WHERE id IN ('1000012', '1000013') ORDER BY ALL""")
     kept = one("SELECT (SELECT count(*) FROM company_investments) + (SELECT count(*) FROM industry_totals)")
     need(kept == one("SELECT count(*) FROM pc2 WHERE starts_with(code, ?)", PAGE), "Rows were lost while splitting totals from companies")
     groups = {r[0] for r in con.execute("SELECT DISTINCT company_group FROM company_investments").fetchall()}
@@ -111,9 +123,10 @@ def _build(con, csv_path: Path, expected_rows, check_figures):
         breaks += con.execute(f"""SELECT quarter, id, '{parent}' AS row_no, sum(v) FILTER (r='{parent}') AS reported,
             sum(v) FILTER (r IN ({marks})) AS parts FROM f WHERE c='35' GROUP BY quarter, id
             HAVING abs(coalesce(reported,0) - coalesce(parts,0)) > 2""").fetchall()
-    cross = con.execute("""SELECT quarter, id, r, sum(v) FILTER (c='35') t, sum(v) FILTER (c IN ('05','10','15','20','30')) p
+    cross = con.execute("""SELECT quarter, id, r, sum(v) FILTER (c='35') t, sum(v) FILTER (c IN ('05','10','15','20','25','30')) p
         FROM f GROUP BY quarter, id, r HAVING abs(coalesce(t,0)-coalesce(p,0)) > 2 AND r < '500' OR
         (r='899' AND abs(coalesce(t,0)-coalesce(p,0)) > 2)""").fetchall()
+    cross = [r for r in cross if r[:3] not in KNOWN_BREAKS]
     need(not breaks, f"{len(breaks)} subtotals do not equal their parts, first: {breaks[:3]}")
     need(not cross, f"{len(cross)} rows where the columns do not add to the balance sheet value, first: {cross[:3]}")
 
@@ -122,7 +135,8 @@ def _build(con, csv_path: Path, expected_rows, check_figures):
     return n, kept
 
 
-def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, check_figures=CHECK_FIGURES):
+def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, check_figures=CHECK_FIGURES,
+         expected_quarters=EXPECTED_QUARTERS):
     """Build the database. Returns a short status line; raises LoadError if any check fails."""
     csv_path, db_path = Path(csv_path), Path(db_path)
     need(csv_path.is_file(), f"File not found: {csv_path}")
@@ -140,7 +154,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     try:
         con = duckdb.connect(str(tmp))
         try:
-            n, kept = _build(con, csv_path, expected_rows, check_figures)
+            n, kept = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
         finally:
             con.close()
         tmp.replace(db_path)

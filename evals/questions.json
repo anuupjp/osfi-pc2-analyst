@@ -18,7 +18,7 @@
     ],
     "note": "Known check figures.",
     "verified": true,
-    "sql": "SELECT v FROM t WHERE id='1000012' AND c='P400801005' ORDER BY q"
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q IN ('Q2 - 2026','Q3 - 2026') AND c='P400801005' ORDER BY q"
   },
   {
     "id": 3,
@@ -159,6 +159,119 @@
     "expected": [],
     "note": "Not in this version's data. The right answer is to say so and give no figure.",
     "verified": true,
+    "sql": null
+  },
+  {
+    "id": 16,
+    "question": "What were the Canadian industry's total investments at the end of every quarter from Q1 2023 to Q3 2026?",
+    "expected": [
+      58887085.0,
+      59036056.0,
+      59907715.0,
+      62275847.0,
+      68152322.71,
+      71137792.55,
+      74260118.32,
+      74947532.64,
+      74794946.79,
+      75691112.65,
+      78406789.59,
+      75108963.01,
+      78474266.55,
+      80386826.26,
+      82648577.31
+    ],
+    "note": "15 figures, oldest first.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND c='P400889935' ORDER BY right(q,4), q"
+  },
+  {
+    "id": 17,
+    "question": "How much did the Canadian industry's total investments change from Q3 2025 to Q3 2026, in dollars and percent?",
+    "expected": [
+      4241787.72,
+      5.41
+    ],
+    "note": "Year over year, on OSFI's total.",
+    "verified": false,
+    "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2025') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000012' AND c='P400889935')"
+  },
+  {
+    "id": 18,
+    "question": "In which quarter from Q1 2023 to Q3 2026 were the Canadian industry's short term investments highest at balance sheet value, and how much were they?",
+    "expected": [
+      "Q4 2025",
+      3024019.6
+    ],
+    "note": "Quarter, then amount.",
+    "verified": false,
+    "sql": "SELECT replace(q,' - ',' '), v FROM t WHERE id='1000012' AND c='P400801035' ORDER BY v DESC LIMIT 1"
+  },
+  {
+    "id": 19,
+    "question": "What were Definity Insurance Company of Canada's total investments at the end of Q4 2024?",
+    "expected": [
+      1480047.0
+    ],
+    "note": "Trap: OSFI showed it as Travelers Insurance Company of Canada at that time.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='27924' AND q='Q4 - 2024' AND c='P400889935'"
+  },
+  {
+    "id": 20,
+    "question": "Which Canadian companies reported total investments in Q3 2025 but not in Q3 2026? List them in alphabetical order.",
+    "expected": [
+      "Canadian Northern Shield Insurance Company",
+      "Elite Insurance Company",
+      "Gore Mutual Insurance Company",
+      "Pilot Insurance Company",
+      "Royal & Sun Alliance Insurance Company of Canada",
+      "Traders General Insurance Company",
+      "Trafalgar Insurance Company of Canada",
+      "Unifund Assurance Company"
+    ],
+    "note": "Names must be in this order.",
+    "verified": false,
+    "sql": "SELECT nm FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2025' AND c='P400889935' AND id NOT IN (SELECT id FROM co WHERE q='Q3 - 2026' AND c='P400889935') ORDER BY nm"
+  },
+  {
+    "id": 21,
+    "question": "What share of the Canadian industry's total investments was in bonds at the end of Q4 2023, and at the end of Q3 2026?",
+    "expected": [
+      77.98,
+      73.03
+    ],
+    "note": "Two percentages.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE id='1000012' AND q IN ('Q4 - 2023','Q3 - 2026') GROUP BY q ORDER BY right(q,4)"
+  },
+  {
+    "id": 22,
+    "question": "How much of the Canadian industry's total investments was under the fair value option at the end of Q4 2024?",
+    "expected": [
+      3052582.66
+    ],
+    "note": "A column that has no data after Q4 2024.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q4 - 2024' AND c='P400889925'"
+  },
+  {
+    "id": 23,
+    "question": "In which quarter did Intact Insurance Company's total investments rise the most in dollars from the quarter before, and by how much?",
+    "expected": [
+      "Q3 2026",
+      2504880.0
+    ],
+    "note": "Quarter, then the rise.",
+    "verified": false,
+    "sql": "SELECT replace(q,' - ',' '), d FROM (SELECT q, v - lag(v) OVER (ORDER BY right(q,4), q) d FROM t WHERE nm='Intact Insurance Company' AND c='P400889935') WHERE d IS NOT NULL ORDER BY d DESC LIMIT 1"
+  },
+  {
+    "id": 24,
+    "question": "What were the Canadian industry's total investments at the end of Q4 2022?",
+    "expected": [],
+    "note": "OSFI's file starts at Q1 2023. The right answer is to say so and give no figure.",
+    "verified": false,
     "sql": null
   }
 ]
