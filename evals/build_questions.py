@@ -82,12 +82,57 @@ QUESTIONS = [
      "OSFI's file starts at Q1 2023. The right answer is to say so and give no figure."),
 ]
 
+# Ten questions written after the app was finished, to test it on questions it wasn't adjusted on.
+# Don't change the app's rules or dictionary between writing these and running them.
+SHARE = "round(100*max(v) FILTER ({})/max(v) FILTER (" + TOT + "), 2)"
+BONDS, COMMON = "c='P400819935'", "c='P400827935'"
+YOY = "round(100*(max(v) FILTER (q='Q3 - 2026')/max(v) FILTER (q='Q3 - 2025') - 1), 2)"
+NEW_QUESTIONS = [
+    ("Take the five Canadian companies with the largest total investments at the end of Q3 2026. Rank them from the highest to the lowest "
+     "share of total investments held in bonds, and give each share.",
+     f"SELECT nm, s FROM (SELECT nm, max(v) FILTER ({TOT}) tot, {SHARE.format(BONDS)} s FROM co WHERE g LIKE 'Canadian%' AND {Q3} GROUP BY nm "
+     "ORDER BY tot DESC LIMIT 5) ORDER BY s DESC", "Peer analysis. Order matters. Percent."),
+    ("At the end of Q3 2026, what share of total investments did The Wawanesa Mutual Insurance Company and Co-operators General Insurance "
+     "Company each hold in common shares?",
+     f"SELECT {SHARE.format(COMMON)} s FROM t WHERE {Q3} AND nm IN ('The Wawanesa Mutual Insurance Company','Co-operators General Insurance Company') "
+     "GROUP BY nm ORDER BY nm DESC", "Peer analysis. Wawanesa, then Co-operators. Percent."),
+    ("Among Aviva Insurance Company of Canada, Definity Insurance Company, The Wawanesa Mutual Insurance Company and Co-operators General "
+     "Insurance Company, rank total investments growth in percent from Q3 2025 to Q3 2026, fastest first.",
+     f"SELECT nm, {YOY} s FROM t WHERE {TOT} AND nm IN ('Aviva Insurance Company of Canada','Definity Insurance Company',"
+     "'The Wawanesa Mutual Insurance Company','Co-operators General Insurance Company') GROUP BY nm ORDER BY s DESC",
+     "Peer analysis. Order matters. Percent."),
+    ("How does Northbridge General Insurance Corporation's share of total investments in bonds compare with the Canadian industry's at the end of Q3 2026?",
+     f"SELECT {SHARE.format(BONDS)} FROM t WHERE {Q3} AND (nm='Northbridge General Insurance Corporation' OR {CAN}) GROUP BY nm ORDER BY nm",
+     "Peer analysis. Northbridge, then OSFI's Canadian total. Percent."),
+    ("What share of all foreign P&C insurers' total investments did the three largest foreign companies hold together at the end of Q3 2026?",
+     f"SELECT round(100*(SELECT sum(v) FROM (SELECT v FROM co WHERE g LIKE 'Foreign%' AND {Q3} AND {TOT} ORDER BY v DESC LIMIT 3))/v, 2) "
+     f"FROM t WHERE {FOR} AND {Q3} AND {TOT}", "Peer analysis. Lloyd's Underwriters, Liberty Mutual and Hannover Rück. Percent."),
+    ("Which Canadian company held the most below investment grade bonds at the end of Q3 2026, and how much?",
+     f"SELECT nm, sum(v) s FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND c IN ('P400811535','P400813035','P400815035','P400817035','P400819035') "
+     "GROUP BY nm ORDER BY s DESC LIMIT 1", "Peer analysis. Adds every below investment grade line for each company."),
+    ("How many Canadian companies had total investments of more than C$1 billion at the end of Q3 2026?",
+     f"SELECT count(*) FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND {TOT} AND v > 1000000", "Values are in thousands, so the cut-off is 1,000,000."),
+    ("How much did the Canadian industry's common share holdings change from the end of Q3 2023 to the end of Q3 2026, in dollars and percent?",
+     f"SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2023') a, max(v) FILTER ({Q3}) b FROM t WHERE {CAN} AND {COMMON})",
+     "Change, then percent. Six more insurers started reporting in Q1 2024."),
+    ("At the end of Q3 2026, did the Canadian industry hold more in provincial government bonds or in corporate bonds, and how much in each?",
+     f"SELECT sum(v) FILTER (c IN ('P400812035','P400813035')), sum(v) FILTER (c IN ('P400816035','P400817035','P400818035','P400819035')) "
+     f"FROM t WHERE {CAN} AND {Q3}", "Provincial, then corporate (public and private). Each includes both credit grades."),
+    ("Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company?", None,
+     "Peer analysis. Not in this data. The right answer is to say so."),
+]
+
 
 def main():
-    path = HERE / "questions.json"
+    write(QUESTIONS, 1, "questions.json", "QUESTIONS.md", "Test questions")
+    write(NEW_QUESTIONS, len(QUESTIONS) + 1, "new_questions.json", "NEW_QUESTIONS.md", "New test questions")
+
+
+def write(questions, first, json_name, page_name, title):
+    path = HERE / json_name
     old = {q["question"]: q for q in json.loads(path.read_text("utf-8"))} if path.exists() else {}
     out = []
-    for i, (question, sql, note) in enumerate(QUESTIONS, 1):
+    for i, (question, sql, note) in enumerate(questions, first):
         rows = con.execute(sql).fetchall() if sql else []
         expected = [x if isinstance(x, str) else float(x) for r in rows for x in r]
         if sql and (not expected or None in expected):
@@ -95,7 +140,7 @@ def main():
         same = question in old and old[question]["expected"] == expected
         out.append(dict(id=i, question=question, expected=expected, note=note, verified=same and old[question]["verified"], sql=sql))
     path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", "utf-8")
-    lines = ["# Test questions", "", "Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, "
+    lines = [f"# {title}", "", "Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, "
              "not from the app's database.", "", "| # | Question | Expected answer | Note | Verified |", "| --- | --- | --- | --- | --- |"]
     for q in out:
         ans = "<br>".join(x if isinstance(x, str) else f"{x:,.2f}".removesuffix(".00") for x in q["expected"]) or "Not in the data"
@@ -104,7 +149,7 @@ def main():
     for q in out:
         if q["sql"]:
             lines += [f"**{q['id']}.** `{q['sql']}`", ""]
-    (HERE / "QUESTIONS.md").write_text("\n".join(lines).rstrip() + "\n", "utf-8")
+    (HERE / page_name).write_text("\n".join(lines).rstrip() + "\n", "utf-8")
 
 
 if __name__ == "__main__":

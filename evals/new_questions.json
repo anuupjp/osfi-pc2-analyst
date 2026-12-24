@@ -1,0 +1,121 @@
+[
+  {
+    "id": 25,
+    "question": "Take the five Canadian companies with the largest total investments at the end of Q3 2026. Rank them from the highest to the lowest share of total investments held in bonds, and give each share.",
+    "expected": [
+      "Definity Insurance Company",
+      84.2,
+      "Aviva Insurance Company of Canada",
+      83.51,
+      "Co-operators General Insurance Company",
+      66.88,
+      "The Wawanesa Mutual Insurance Company",
+      65.12,
+      "Intact Insurance Company",
+      28.91
+    ],
+    "note": "Peer analysis. Order matters. Percent.",
+    "verified": false,
+    "sql": "SELECT nm, s FROM (SELECT nm, max(v) FILTER (c='P400889935') tot, round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) s FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' GROUP BY nm ORDER BY tot DESC LIMIT 5) ORDER BY s DESC"
+  },
+  {
+    "id": 26,
+    "question": "At the end of Q3 2026, what share of total investments did The Wawanesa Mutual Insurance Company and Co-operators General Insurance Company each hold in common shares?",
+    "expected": [
+      24.52,
+      17.46
+    ],
+    "note": "Peer analysis. Wawanesa, then Co-operators. Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P400827935')/max(v) FILTER (c='P400889935'), 2) s FROM t WHERE q='Q3 - 2026' AND nm IN ('The Wawanesa Mutual Insurance Company','Co-operators General Insurance Company') GROUP BY nm ORDER BY nm DESC"
+  },
+  {
+    "id": 27,
+    "question": "Among Aviva Insurance Company of Canada, Definity Insurance Company, The Wawanesa Mutual Insurance Company and Co-operators General Insurance Company, rank total investments growth in percent from Q3 2025 to Q3 2026, fastest first.",
+    "expected": [
+      "Definity Insurance Company",
+      67.84,
+      "Aviva Insurance Company of Canada",
+      8.67,
+      "Co-operators General Insurance Company",
+      4.31,
+      "The Wawanesa Mutual Insurance Company",
+      3.3
+    ],
+    "note": "Peer analysis. Order matters. Percent.",
+    "verified": false,
+    "sql": "SELECT nm, round(100*(max(v) FILTER (q='Q3 - 2026')/max(v) FILTER (q='Q3 - 2025') - 1), 2) s FROM t WHERE c='P400889935' AND nm IN ('Aviva Insurance Company of Canada','Definity Insurance Company','The Wawanesa Mutual Insurance Company','Co-operators General Insurance Company') GROUP BY nm ORDER BY s DESC"
+  },
+  {
+    "id": 28,
+    "question": "How does Northbridge General Insurance Corporation's share of total investments in bonds compare with the Canadian industry's at the end of Q3 2026?",
+    "expected": [
+      69.77,
+      73.03
+    ],
+    "note": "Peer analysis. Northbridge, then OSFI's Canadian total. Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE q='Q3 - 2026' AND (nm='Northbridge General Insurance Corporation' OR id='1000012') GROUP BY nm ORDER BY nm"
+  },
+  {
+    "id": 29,
+    "question": "What share of all foreign P&C insurers' total investments did the three largest foreign companies hold together at the end of Q3 2026?",
+    "expected": [
+      48.53
+    ],
+    "note": "Peer analysis. Lloyd's Underwriters, Liberty Mutual and Hannover Rück. Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*(SELECT sum(v) FROM (SELECT v FROM co WHERE g LIKE 'Foreign%' AND q='Q3 - 2026' AND c='P400889935' ORDER BY v DESC LIMIT 3))/v, 2) FROM t WHERE id='1000013' AND q='Q3 - 2026' AND c='P400889935'"
+  },
+  {
+    "id": 30,
+    "question": "Which Canadian company held the most below investment grade bonds at the end of Q3 2026, and how much?",
+    "expected": [
+      "Northbridge General Insurance Corporation",
+      867080.0
+    ],
+    "note": "Peer analysis. Adds every below investment grade line for each company.",
+    "verified": false,
+    "sql": "SELECT nm, sum(v) s FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c IN ('P400811535','P400813035','P400815035','P400817035','P400819035') GROUP BY nm ORDER BY s DESC LIMIT 1"
+  },
+  {
+    "id": 31,
+    "question": "How many Canadian companies had total investments of more than C$1 billion at the end of Q3 2026?",
+    "expected": [
+      18.0
+    ],
+    "note": "Values are in thousands, so the cut-off is 1,000,000.",
+    "verified": false,
+    "sql": "SELECT count(*) FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P400889935' AND v > 1000000"
+  },
+  {
+    "id": 32,
+    "question": "How much did the Canadian industry's common share holdings change from the end of Q3 2023 to the end of Q3 2026, in dollars and percent?",
+    "expected": [
+      7002078.13,
+      102.81
+    ],
+    "note": "Change, then percent. Six more insurers started reporting in Q1 2024.",
+    "verified": false,
+    "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2023') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000012' AND c='P400827935')"
+  },
+  {
+    "id": 33,
+    "question": "At the end of Q3 2026, did the Canadian industry hold more in provincial government bonds or in corporate bonds, and how much in each?",
+    "expected": [
+      13538156.06,
+      28904272.65
+    ],
+    "note": "Provincial, then corporate (public and private). Each includes both credit grades.",
+    "verified": false,
+    "sql": "SELECT sum(v) FILTER (c IN ('P400812035','P400813035')), sum(v) FILTER (c IN ('P400816035','P400817035','P400818035','P400819035')) FROM t WHERE id='1000012' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 34,
+    "question": "Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company?",
+    "expected": [],
+    "note": "Peer analysis. Not in this data. The right answer is to say so.",
+    "verified": false,
+    "sql": null
+  }
+]

@@ -171,14 +171,18 @@ def main():
     ap.add_argument("--prepare", metavar="CSV", help="make the original's input file from OSFI's full PC2 download, then stop")
     ap.add_argument("--only", type=int, nargs="+", metavar="N", help="run only these question numbers")
     ap.add_argument("--max-usd", type=float, default=1.0, help="stop once this much has been spent (default 1.00)")
+    ap.add_argument("--new", action="store_true", help="use new_questions.json")
     a = ap.parse_args()
     if a.prepare:
         return prepare(a.prepare)
     if not INPUT.exists():
         sys.exit("Not run: use --prepare first. See the top of this script.")
-    questions = [q for q in json.loads((HERE / "questions.json").read_text("utf-8")) if not a.only or q["id"] in a.only]
+    questions = [q for q in json.loads((HERE / ("new_questions.json" if a.new else "questions.json")).read_text("utf-8")) if not a.only or q["id"] in a.only]
     if a.only and len(questions) != len(set(a.only)):
         sys.exit("Not run: --only takes question numbers from the list.")
+    waiting = [q["id"] for q in questions if not q["verified"]]
+    if waiting:
+        sys.exit(f"Not run: these answers haven't been verified yet: {waiting}")
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key and sys.stdin.isatty():
         key = getpass.getpass("Paste your Anthropic API key (it stays hidden and isn't saved), then press Enter: ").strip()
