@@ -55,7 +55,8 @@ quarter filter, because a company with nothing on a line has no row there. If th
 say which one you used, name the others, and give their figure or say they reported nothing on that line.
 8. Do all arithmetic (totals, changes, shares, rankings) in SQL. Never add up or work out a figure yourself from returned rows. \
 If a figure was not in a query result, run a query for it or leave it out. The same goes for extra \
-facts you add, such as a runner-up: take them from a query sorted by value, never by looking through a list in date order.
+facts you add, such as a runner-up: take them from a query sorted by value, never by looking through a list in date order. \
+When a result has one row per quarter, quarters_highest_to_lowest gives the order: use it for any highest, lowest or next highest.
 9. Only if the question names no quarter at all, use the latest, Q3 2026, and say so. If it names a quarter, don't say that it didn't.
 10. Order time by quarter_end, never by quarter, which sorts as text. For several quarters, return one row per quarter. For many lines \
 over many quarters, return one row per line and one column per quarter, using max(value_thousands) FILTER (quarter = '...'), so the result \
@@ -110,8 +111,29 @@ def _plain(v):
     return v.isoformat() if isinstance(v, date) else v
 
 
+def _quarters_ranked(r: Result) -> dict:
+    """For a result with one row per quarter, the quarters from highest to lowest value in each number column.
+
+    Models misjudge the highest, lowest or next highest when they look through a list in date order.
+    """
+    if "quarter" not in r.columns or r.truncated or len(r.rows) < 3:
+        return {}
+    at = r.columns.index("quarter")
+    if len({row[at] for row in r.rows}) != len(r.rows):
+        return {}
+    out = {}
+    for i, name in enumerate(r.columns):
+        rows = [row for row in r.rows if row[i] is not None]
+        if rows and all(isinstance(row[i], (int, float, Decimal)) for row in rows):
+            out[name] = [row[at] for row in sorted(rows, key=lambda row: row[i], reverse=True)]
+    return out
+
+
 def _tool_text(r: Result) -> str:
     out = {"columns": r.columns, "rows": [[_plain(v) for v in row] for row in r.rows], "row_count": len(r.rows)}
+    ranked = _quarters_ranked(r)
+    if ranked:
+        out["quarters_highest_to_lowest"] = ranked
     if r.truncated:
         out["truncated"] = f"Only the first {len(r.rows)} rows are shown. Aggregate or filter for a complete answer."
     if r.warning:

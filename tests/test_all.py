@@ -183,6 +183,16 @@ def test_loop_recovers_from_bad_sql_and_keeps_every_query(con):
 
 
 @needs_db
+def test_quarters_are_ranked_for_claude(con):
+    sql = "SELECT quarter, value_thousands FROM industry_totals WHERE total_id='1000012' AND code='P400801035' {} ORDER BY quarter_end"
+    ranked = json.loads(agent._tool_text(run(con, sql.format(""))))["quarters_highest_to_lowest"]["value_thousands"]
+    assert len(ranked) == 15 and ranked[:2] == ["Q4 2025", "Q3 2025"] and ranked[-1] == "Q1 2025"
+    assert "quarters_highest_to_lowest" not in agent._tool_text(run(con, GOOD))
+    several = run(con, "SELECT quarter, value_thousands FROM company_investments WHERE code='P400889935' AND company_id IN ('27906','27896')")
+    assert "quarters_highest_to_lowest" not in agent._tool_text(several)
+
+
+@needs_db
 def test_loop_flags_problems(con):
     assert "No query ran" in agent.ask(FakeClient(DONE), con, "q").problem
     assert "refusal" in agent.ask(FakeClient(("refusal",)), con, "q").problem
