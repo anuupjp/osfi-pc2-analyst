@@ -61,9 +61,11 @@ Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 
 ## Results
 
-These are for the first version, which covered Q2 and Q3 2026. The nine questions about trends (16 to 24) have not been run yet.
+**Current version, all 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
+5.0 seconds on average. Every answer was also read by hand, because the scoring only checks the main figures. No wrong figures were found,
+but a few answers carried a caution about the data that the question didn't need.
 
-Run on 2026-12-24: 15 questions, each asked once per model, all answers read by hand as well as scored.
+**First version, Q2 and Q3 2026 only.** Run on 2026-12-24, 15 questions asked once per model:
 
 | Model | Correct | Cost (US$) | Average time |
 | --- | ---: | ---: | ---: |
@@ -73,9 +75,11 @@ Run on 2026-12-24: 15 questions, each asked once per model, all answers read by 
 
 Read these with care:
 
-- The app's instructions were adjusted after earlier runs on these same questions, so this isn't a test on unseen questions.
-  In the run before the last change, all three models scored 14 of 15.
-- Fifteen questions on one page of one return is a small test. It doesn't show the models are equal on harder questions.
+- The app was adjusted after earlier runs on these same questions, so this isn't a test on unseen questions. Before the last changes,
+  the first version scored 14 of 15 on every model. The current one already scored 24 of 24, but some answers had wrong side remarks,
+  such as naming the wrong runner-up quarter.
+- Sonnet and Opus haven't been run on the current version.
+- Two dozen questions on one page of one return is a small test. It doesn't show how the app does on harder questions.
 - Costs are estimated from token counts and list prices.
 
 ## Credit
