@@ -51,11 +51,13 @@ def main():
                 continue
             ok, why = grade(q["expected"], ans)
             mine.append(dict(model=model, id=q["id"], passed=ok, reason=why, seconds=ans.seconds, cost_usd=ans.cost_usd,
-                             tokens=ans.tokens, answer=ans.text, sql=[r.sql for r in ans.queries]))
+                             tokens=ans.tokens, unsupported=ans.unsupported, answer=ans.text, sql=[r.sql for r in ans.queries]))
         records += mine
         print(f"{model}: {sum(r['passed'] for r in mine)}/{len(mine)} correct, US${sum(r['cost_usd'] for r in mine):.4f}, "
-              f"{sum(r['seconds'] for r in mine) / len(mine):.1f} s average")
+              f"{sum(r['seconds'] for r in mine) / len(mine):.1f} s average, {sum(bool(r.get('unsupported')) for r in mine)} answers with figures no query returned")
         for r in mine:
+            if r.get("unsupported"):
+                print(f"   Q{r['id']}: not from a query: {', '.join(r['unsupported'])}")
             if not r["passed"]:
                 print(f"   Q{r['id']}: {r['reason']}")
     out = HERE / "results" / f"{datetime.now():%Y%m%d_%H%M%S}.json"

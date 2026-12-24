@@ -1,0 +1,55 @@
+"""Find dollar amounts and percentages in an answer that no query returned.
+
+This catches figures the model worked out in its head. It can't tell whether a query
+was the right one, so it adds to reading the SQL and doesn't replace it.
+"""
+import re
+from decimal import Decimal
+
+SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "k": 1e3, "m": 1e6, "b": 1e9, "bn": 1e9}
+NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|bn|k|m|b)?\b", re.I)
+
+
+def _cells(queries):
+    """Every number a query returned, with whether its column says it is in dollars."""
+    for q in queries:
+        if q.error is None:
+            for row in q.rows:
+                for name, v in zip(q.columns, row):
+                    if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool):
+                        yield abs(float(v)), "dollar" in name.lower()
+
+
+def unsupported(text, queries, question=""):
+    """Return the figures in the text, as written, that match nothing the queries returned."""
+    cells = set(_cells(queries))
+    asked = {m[0].strip().lower() for m in NUM.finditer(question)}
+    out = []
+    for m in NUM.finditer(text):
+        raw, word = m[1].rstrip(","), (m[2] or "").lower()
+        dollar = text[:m.start()].rstrip().endswith("$")
+        percent = re.match(r"\s*(%|percent|per cent)", text[m.end(1):], re.I)
+        if len(word) in (1, 2) and not dollar:
+            word = ""
+        # Years, ids, counts and codes are not checked
+        if not (dollar or percent or word or "," in raw) or m[0].strip().lower() in asked:
+            continue
+        number = float(raw.replace(",", ""))
+        half = 0.5 * 10 ** -(len(raw.split(".")[1]) if "." in raw else 0) + 1e-9
+        ok = False
+        for v, in_dollars in cells:
+            if percent:
+                forms = (v, v * 100)
+            elif word:
+                # v in thousands, or already converted by the query to the unit written here
+                forms = (v * 1000 / SCALE[word], v) + ((v / SCALE[word],) if in_dollars else ())
+            else:
+                forms = (v, v * 1000)
+            if any(abs(number - f) <= half for f in forms):
+                ok = True
+                break
+        if not ok:
+            shown = ("$" if dollar else "") + raw + (" " + word if word else "") + ("%" if percent else "")
+            if shown not in out:
+                out.append(shown)
+    return out

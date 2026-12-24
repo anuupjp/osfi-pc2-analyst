@@ -26,6 +26,7 @@ Haiku 5.5 is the default model to keep the cost low.
 - **Loading:** the load stops if the row count, quarters, duplicates, known check figures or subtotals are off. A failed load leaves no file behind.
 - **Totals:** OSFI's two industry totals are in a separate table from the companies.
 - **Queries:** one SELECT at a time, on three tables, read-only, with a 20 second limit and at most 200 rows.
+- **Figures:** the app warns when an answer contains a dollar amount or percentage that no query returned.
 - **Scope:** Claude is told to say when something isn't in the data.
 
 ## Known issues in the data

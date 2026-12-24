@@ -15,6 +15,7 @@ from grade import grade, number_in_text  # noqa: E402
 from osfi_pc2 import agent  # noqa: E402
 from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
+from osfi_pc2.figures import unsupported  # noqa: E402
 from osfi_pc2.load import LoadError, load  # noqa: E402
 from osfi_pc2.query import QueryError, connect, run  # noqa: E402
 
@@ -172,6 +173,20 @@ def test_loop_flags_problems(con):
     assert "Stopped after" in agent.ask(FakeClient(("tool_use", sql_call(GOOD))), con, "q").problem
 
 
+# ---- figures that no query returned
+
+def test_unsupported_figures():
+    q = [NS(error=None, columns=["value_thousands", "pct"], rows=[(Decimal("82648577.31"), 76.04), (Decimal("770528"), None)])]
+    for ok in ("C$82.65 billion (82,648,577.31 thousand)", "$82,648.6 million", "76.0% in Q3 2026", "C$770.5 million", "16 companies, ID 27882"):
+        assert unsupported(ok, q) == [], ok
+    assert unsupported("about $1.79 billion", q) == ["$1.79 billion"]
+    assert unsupported("$82.65 million", q) == ["$82.65 million"]
+    assert unsupported("up 2.5%", q) == ["2.5%"]
+    assert unsupported("None is above $5 billion", q, "Which hold over $5 billion?") == []
+    failed = [NS(error="x", columns=["a"], rows=[])]
+    assert unsupported("$82.65 billion", failed) == ["$82.65 billion"]
+
+
 # ---- grading and questions
 
 def test_number_matching():
@@ -231,3 +246,17 @@ def test_app_shows_answer_and_sql(monkeypatch):
     assert not app.exception
     assert app.code[0].value == GOOD
     assert any("82.6 billion" in m.value for m in app.markdown)
+    assert not app.warning
+
+
+@needs_db
+def test_app_warns_about_a_figure_no_query_returned(monkeypatch):
+    import anthropic
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    bad = ("end_turn", NS(type="text", text="C$82.6 billion, or $9.99 billion in all"))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **k: FakeClient(("tool_use", sql_call(GOOD)), bad))
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    app.text_area[0].set_value("Total investments?")
+    app.button[0].click().run()
+    assert not app.exception and "9.99 billion" in app.warning[0].value

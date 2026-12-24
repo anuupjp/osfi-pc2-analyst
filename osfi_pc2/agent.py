@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from .config import DEFAULT_MODEL, MAX_TOOL_ROUNDS, PRICES, ROW_CAP
+from .figures import unsupported
 from .query import QueryError, Result, run
 
 TOOL = {
@@ -71,6 +72,7 @@ class Answer:
     text: str = ""
     queries: list = field(default_factory=list)   # every query tried, in order, including failures
     problem: str | None = None
+    unsupported: list = field(default_factory=list)   # figures in the text that no query returned
     seconds: float = 0.0
     cost_usd: float = 0.0
     tokens: dict = field(default_factory=lambda: dict(input=0, output=0, cache_read=0, cache_write=0))
@@ -117,6 +119,7 @@ def ask(client, con, question, model=DEFAULT_MODEL) -> Answer:
         _count(answer, resp.usage)
         if resp.stop_reason != "tool_use":
             answer.text = "\n".join(b.text for b in resp.content if b.type == "text").strip()
+            answer.unsupported = unsupported(answer.text, answer.queries, question)
             if resp.stop_reason != "end_turn":
                 answer.problem = f"Claude stopped early ({resp.stop_reason}), so this answer may be incomplete."
             elif not any(q.error is None for q in answer.queries):

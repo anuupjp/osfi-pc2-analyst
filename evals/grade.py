@@ -1,8 +1,7 @@
 """Grade an answer against the expected values."""
 import re
 
-SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "k": 1e3, "m": 1e6, "b": 1e9, "bn": 1e9}
-NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|bn|k|m|b)?\b", re.I)
+from osfi_pc2.figures import NUM, SCALE
 
 
 def number_in_text(want, text):

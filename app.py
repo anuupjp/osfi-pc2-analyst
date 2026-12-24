@@ -61,6 +61,8 @@ if a:
     st.subheader(a.question)
     if a.problem:
         st.warning(a.problem)
+    if a.unsupported:
+        st.warning("Check these figures. No query below returned them: " + ", ".join(a.unsupported).replace("$", "\\$"))
     # Escape $ so Streamlit doesn't read dollar amounts as maths
     st.markdown(re.sub(r"\\?\$", r"\\$", a.text))
     st.subheader("SQL used")
