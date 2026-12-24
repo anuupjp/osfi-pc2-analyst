@@ -15,7 +15,7 @@
       28.91
     ],
     "note": "Peer analysis. Order matters. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, s FROM (SELECT nm, max(v) FILTER (c='P400889935') tot, round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) s FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' GROUP BY nm ORDER BY tot DESC LIMIT 5) ORDER BY s DESC"
   },
   {
@@ -26,7 +26,7 @@
       17.46
     ],
     "note": "Peer analysis. Wawanesa, then Co-operators. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*max(v) FILTER (c='P400827935')/max(v) FILTER (c='P400889935'), 2) s FROM t WHERE q='Q3 - 2026' AND nm IN ('The Wawanesa Mutual Insurance Company','Co-operators General Insurance Company') GROUP BY nm ORDER BY nm DESC"
   },
   {
@@ -43,7 +43,7 @@
       3.3
     ],
     "note": "Peer analysis. Order matters. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, round(100*(max(v) FILTER (q='Q3 - 2026')/max(v) FILTER (q='Q3 - 2025') - 1), 2) s FROM t WHERE c='P400889935' AND nm IN ('Aviva Insurance Company of Canada','Definity Insurance Company','The Wawanesa Mutual Insurance Company','Co-operators General Insurance Company') GROUP BY nm ORDER BY s DESC"
   },
   {
@@ -54,7 +54,7 @@
       73.03
     ],
     "note": "Peer analysis. Northbridge, then OSFI's Canadian total. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE q='Q3 - 2026' AND (nm='Northbridge General Insurance Corporation' OR id='1000012') GROUP BY nm ORDER BY nm"
   },
   {
@@ -64,7 +64,7 @@
       48.53
     ],
     "note": "Peer analysis. Lloyd's Underwriters, Liberty Mutual and Hannover Rück. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*(SELECT sum(v) FROM (SELECT v FROM co WHERE g LIKE 'Foreign%' AND q='Q3 - 2026' AND c='P400889935' ORDER BY v DESC LIMIT 3))/v, 2) FROM t WHERE id='1000013' AND q='Q3 - 2026' AND c='P400889935'"
   },
   {
@@ -75,7 +75,7 @@
       867080.0
     ],
     "note": "Peer analysis. Adds every below investment grade line for each company.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, sum(v) s FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c IN ('P400811535','P400813035','P400815035','P400817035','P400819035') GROUP BY nm ORDER BY s DESC LIMIT 1"
   },
   {
@@ -85,7 +85,7 @@
       18.0
     ],
     "note": "Values are in thousands, so the cut-off is 1,000,000.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT count(*) FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P400889935' AND v > 1000000"
   },
   {
@@ -96,7 +96,7 @@
       102.81
     ],
     "note": "Change, then percent. Six more insurers started reporting in Q1 2024.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2023') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000012' AND c='P400827935')"
   },
   {
@@ -107,7 +107,7 @@
       28904272.65
     ],
     "note": "Provincial, then corporate (public and private). Each includes both credit grades.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT sum(v) FILTER (c IN ('P400812035','P400813035')), sum(v) FILTER (c IN ('P400816035','P400817035','P400818035','P400819035')) FROM t WHERE id='1000012' AND q='Q3 - 2026'"
   },
   {
@@ -115,7 +115,7 @@
     "question": "Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company?",
     "expected": [],
     "note": "Peer analysis. Not in this data. The right answer is to say so.",
-    "verified": false,
+    "verified": true,
     "sql": null
   }
 ]
