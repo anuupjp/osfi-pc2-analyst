@@ -86,6 +86,41 @@ Read these with care:
 - Two dozen questions on one page of one return is a small test. It doesn't show how the app does on harder questions.
 - Costs are estimated from token counts and list prices.
 
+## Compared with the original app
+
+This project started from a general-purpose data analyst app (see [Credit](#credit)). To see what the OSFI knowledge adds, the original was asked
+the same 24 questions on 2026-12-24, once each, with the same model (Haiku 5.5) and the same page 40.08 data.
+
+| | This app | Original app |
+| --- | ---: | ---: |
+| Correct after reading every answer | 24 of 24 | 17 of 24 |
+| Correct by automatic scoring | 24 of 24 | 19 of 24 |
+| Cost (US$) | 0.040 | 0.365 |
+| Average time | 5.0 s | 8.9 s |
+
+The seven it got wrong:
+
+| Question | What happened |
+| --- | --- |
+| 2, 3, 18 | Added OSFI's industry total to the companies already in it, so the amounts were about double |
+| 10 | Counted OSFI's two industry totals as companies: 125 instead of 123 |
+| 19 | Didn't find Definity Insurance Company of Canada, which was called Travelers Insurance Company of Canada at the time |
+| 20 | Listed Travelers as no longer reporting, when it had only been renamed. The scoring missed this. |
+| 8 | Followed OSFI's wrong label and said the figure doesn't exist. The scoring missed this. |
+
+Units were a problem too. OSFI's file doesn't say its values are in thousands. The original often guessed that correctly, but some answers it got
+right otherwise still gave amounts 1,000 times too small, such as "$4.24 million" for a rise of C$4.24 billion.
+
+To be fair to the original:
+
+- This app was adjusted using these same questions, and the original wasn't. That favours this app.
+- The original is built for any CSV or Excel file and was written for GPT-4o. This app only answers questions about this one page.
+- It handled many questions well, including the quarterly trend and both questions the data can't answer.
+- Almost half of its cost came from one question. It has no limit on how many rows a query returns, and it doesn't use prompt caching.
+- Its questions ran four at a time and this app's ran one at a time, so the times are only a rough guide.
+
+`evals/compare_with_original.py` runs this comparison and lists every change made to the original.
+
 ## Credit
 
 Adapted from [awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps) by Shubham Saboo, Apache-2.0. See `NOTICE` for what changed.
