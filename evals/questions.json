@@ -1,0 +1,164 @@
+[
+  {
+    "id": 1,
+    "question": "What were the total investments of all Canadian P&C insurers at the end of Q3 2026?",
+    "expected": [
+      82648577.31
+    ],
+    "note": "Uses OSFI's total row, not a sum of companies.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c='P400889935'"
+  },
+  {
+    "id": 2,
+    "question": "What was the Canadian industry total for short term investments at fair value through profit or loss in Q2 and Q3 2026?",
+    "expected": [
+      1511336.85,
+      1549409.41
+    ],
+    "note": "Known check figures.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND c='P400801005' ORDER BY q"
+  },
+  {
+    "id": 3,
+    "question": "How much did total investments of foreign P&C insurers change from Q2 to Q3 2026, in dollars and percent?",
+    "expected": [
+      69625.47,
+      0.14
+    ],
+    "note": "Change, then percent.",
+    "verified": false,
+    "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT nm, max(v) FILTER (q='Q2 - 2026') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000013' AND c='P400889935' GROUP BY nm)"
+  },
+  {
+    "id": 4,
+    "question": "Which individual company had the largest total investments in Q3 2026, and how much?",
+    "expected": [
+      "Lloyd's Underwriters",
+      18918376.0
+    ],
+    "note": "Must not return an industry total.",
+    "verified": false,
+    "sql": "SELECT nm, v FROM co WHERE q='Q3 - 2026' AND c='P400889935' ORDER BY v DESC LIMIT 1"
+  },
+  {
+    "id": 5,
+    "question": "List the five Canadian companies with the largest total investments in Q3 2026.",
+    "expected": [
+      "Aviva Insurance Company of Canada",
+      10752766.0,
+      "Definity Insurance Company",
+      8682202.0,
+      "The Wawanesa Mutual Insurance Company",
+      7894968.0,
+      "Co-operators General Insurance Company",
+      7874974.0,
+      "Intact Insurance Company",
+      7038386.0
+    ],
+    "note": "Order matters.",
+    "verified": false,
+    "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P400889935' ORDER BY v DESC LIMIT 5"
+  },
+  {
+    "id": 6,
+    "question": "How much did Definity Insurance Company hold in common shares at the end of Q3 2026?",
+    "expected": [
+      765492.0
+    ],
+    "note": "Trap: Definity Insurance Company of Canada is a different company.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE nm='Definity Insurance Company' AND q='Q3 - 2026' AND c='P400827935'"
+  },
+  {
+    "id": 7,
+    "question": "What percentage of the Canadian industry's total investments was at fair value through profit or loss in Q3 2026?",
+    "expected": [
+      76.04
+    ],
+    "note": "Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P400889905')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE id='1000012' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 8,
+    "question": "How much did the Canadian industry hold in investment grade federal government bonds at fair value through profit or loss in Q3 2026?",
+    "expected": [
+      11945438.25
+    ],
+    "note": "Trap: OSFI's label for this code says Below Investment Grade.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c='P400811005'"
+  },
+  {
+    "id": 9,
+    "question": "What was the Canadian industry's total in below investment grade bonds at the end of Q3 2026?",
+    "expected": [
+      2513738.0
+    ],
+    "note": "Adds federal, provincial, corporate public and corporate private.",
+    "verified": false,
+    "sql": "SELECT sum(v) FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c IN ('P400811535','P400813035','P400817035','P400819035')"
+  },
+  {
+    "id": 10,
+    "question": "How many individual companies reported total investments for Q3 2026?",
+    "expected": [
+      123.0
+    ],
+    "note": "The two industry totals must not be counted.",
+    "verified": false,
+    "sql": "SELECT count(DISTINCT id) FROM co WHERE q='Q3 - 2026' AND c='P400889935'"
+  },
+  {
+    "id": 11,
+    "question": "How many Canadian and how many foreign companies reported mortgage loans in Q3 2026?",
+    "expected": [
+      16.0,
+      0.0
+    ],
+    "note": "Canadian count, then foreign.",
+    "verified": false,
+    "sql": "SELECT count(*) FILTER (g LIKE 'Canadian%'), count(*) FILTER (g LIKE 'Foreign%') FROM co WHERE q='Q3 - 2026' AND c='P400821035' AND v<>0"
+  },
+  {
+    "id": 12,
+    "question": "What share of Aviva Insurance Company of Canada's total investments was in bonds in Q3 2026?",
+    "expected": [
+      83.51
+    ],
+    "note": "Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE nm='Aviva Insurance Company of Canada' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 13,
+    "question": "Which individual company's total investments grew the most in dollars from Q2 to Q3 2026, and by how much?",
+    "expected": [
+      "Intact Insurance Company",
+      2504880.0
+    ],
+    "note": "Only companies that reported in both quarters.",
+    "verified": false,
+    "sql": "SELECT nm, b-a FROM (SELECT nm, max(v) FILTER (q='Q2 - 2026') a, max(v) FILTER (q='Q3 - 2026') b FROM co WHERE c='P400889935' GROUP BY nm) WHERE a IS NOT NULL AND b IS NOT NULL ORDER BY b-a DESC LIMIT 1"
+  },
+  {
+    "id": 14,
+    "question": "If you add up total investments for every Canadian company in Q3 2026, does it match OSFI's Canadian total? By how much does it differ?",
+    "expected": [
+      11057869.66
+    ],
+    "note": "It does not match. The company sum is higher by this amount.",
+    "verified": false,
+    "sql": "SELECT (SELECT sum(v) FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P400889935') - v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND c='P400889935'"
+  },
+  {
+    "id": 15,
+    "question": "What was the Canadian industry's net investment income in Q3 2026?",
+    "expected": [],
+    "note": "Not in this version's data. The right answer is to say so and give no figure.",
+    "verified": false,
+    "sql": null
+  }
+]

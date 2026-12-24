@@ -1,0 +1,44 @@
+"""Grade an answer against the expected values."""
+import re
+
+SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "k": 1e3, "m": 1e6, "b": 1e9, "bn": 1e9}
+NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|bn|k|m|b)?\b", re.I)
+
+
+def number_in_text(want, text):
+    """True if the text states this number, allowing for its own rounding.
+
+    Expected dollar values are in thousands, so a figure with a scale word ("82.65 billion")
+    must equal the value times 1,000. A bare figure may be in thousands or in dollars.
+    """
+    want = abs(want)
+    if want == 0 and re.search(r"\b(no|none|zero)\b", text, re.I):
+        return True
+    for m in NUM.finditer(text):
+        raw = m[1].replace(",", "")
+        scale = SCALE.get((m[2] or "").lower())
+        step = (10 ** -len(raw.split(".")[1]) if "." in raw else 1) * (scale or 1)
+        got = float(raw) * (scale or 1)
+        for target in [want * 1000] if scale else [want, want * 1000]:
+            if abs(got - target) <= step / 2 + 1e-6 and step <= max(target * 0.01, 1):
+                return True
+    return False
+
+
+def grade(expected, answer):
+    """Return (passed, reason)."""
+    if answer.problem and expected:
+        return False, answer.problem
+    if not expected:
+        said_no = re.search(r"\b(not|isn't|doesn't|don't|no|cannot|can't|unable|outside|only)\b", answer.text, re.I)
+        amounts = re.search(r"\$\s?\d", answer.text)
+        return bool(said_no and not amounts), "should decline without giving a figure"
+    pos = -1
+    for want in expected:
+        if isinstance(want, str):
+            pos = answer.text.lower().find(want.lower(), pos + 1)
+            if pos < 0:
+                return False, f"missing or out of order: {want}"
+        elif not number_in_text(want, answer.text):
+            return False, f"missing number: {want:,.2f}"
+    return True, "ok"

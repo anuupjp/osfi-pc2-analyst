@@ -1,0 +1,13 @@
+OSFI PC2 Analyst (unofficial)
+
+This project is adapted from "ai_data_analyst" in awesome-llm-apps by Shubham Saboo
+https://github.com/Shubhamsaboo/awesome-llm-apps (starter_ai_agents/ai_data_analysis_agent)
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+Changes from the original: the file upload, Agno agent and Pandas tool were removed.
+The data loader, line-item dictionary, read-only SQL guard, Claude tool loop,
+tests and evaluation questions are new.
+
+Data: Office of the Superintendent of Financial Institutions (OSFI), published on the
+Government of Canada Open Government portal. This project is not affiliated with or
+endorsed by OSFI.

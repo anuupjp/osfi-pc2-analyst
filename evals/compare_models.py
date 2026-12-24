@@ -1,0 +1,64 @@
+"""Run the verified questions on each model and compare accuracy, cost and speed.
+
+    python evals/compare_models.py                     Haiku 5.5 only
+    python evals/compare_models.py --all               Haiku 5.5, Sonnet 5.6 and Opus 5.6
+
+Needs ANTHROPIC_API_KEY. Calls are billed to that account.
+"""
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+
+import anthropic  # noqa: E402
+from grade import grade  # noqa: E402
+
+from osfi_pc2.agent import ask  # noqa: E402
+from osfi_pc2.config import DEFAULT_MODEL, PRICES  # noqa: E402
+from osfi_pc2.query import connect  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--all", action="store_true", help="compare all three models")
+    a = ap.parse_args()
+    questions = json.loads((HERE / "questions.json").read_text("utf-8"))
+    waiting = [q["id"] for q in questions if not q["verified"]]
+    if waiting:
+        sys.exit(f"Not run: these answers haven't been verified yet: {waiting}")
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        sys.exit("Not run: ANTHROPIC_API_KEY is not set.")
+    client, con = anthropic.Anthropic(), connect()
+    records = []
+    for model in PRICES if a.all else [DEFAULT_MODEL]:
+        mine = []
+        for q in questions:
+            try:
+                ans = ask(client, con, q["question"], model)
+            except anthropic.AuthenticationError:
+                sys.exit("Anthropic rejected the API key.")
+            except anthropic.APIError as e:
+                mine.append(dict(model=model, id=q["id"], passed=False, reason=f"API error: {e}", seconds=0, cost_usd=0))
+                continue
+            ok, why = grade(q["expected"], ans)
+            mine.append(dict(model=model, id=q["id"], passed=ok, reason=why, seconds=ans.seconds, cost_usd=ans.cost_usd,
+                             tokens=ans.tokens, answer=ans.text, sql=[r.sql for r in ans.queries]))
+        records += mine
+        print(f"{model}: {sum(r['passed'] for r in mine)}/{len(mine)} correct, US${sum(r['cost_usd'] for r in mine):.4f}, "
+              f"{sum(r['seconds'] for r in mine) / len(mine):.1f} s average")
+        for r in mine:
+            if not r["passed"]:
+                print(f"   Q{r['id']}: {r['reason']}")
+    out = HERE / "results" / f"{datetime.now():%Y%m%d_%H%M%S}.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(records, indent=2, ensure_ascii=False), "utf-8")
+    print(f"Full answers saved to {out}. Read them as well: the grading is automatic and can be wrong.")
+
+
+if __name__ == "__main__":
+    main()

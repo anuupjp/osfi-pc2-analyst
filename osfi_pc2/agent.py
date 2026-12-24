@@ -1,0 +1,136 @@
+"""Ask Claude a question. Claude can only answer through one read-only SQL tool."""
+import json
+import time
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from .config import DEFAULT_MODEL, MAX_TOOL_ROUNDS, PRICES, ROW_CAP
+from .query import QueryError, Result, run
+
+TOOL = {
+    "name": "run_sql",
+    "description": f"Run one read-only DuckDB SELECT on the PC2 investment tables. Returns at most {ROW_CAP} rows.",
+    "input_schema": {
+        "type": "object",
+        "properties": {"sql": {"type": "string", "description": "A single SELECT statement"}},
+        "required": ["sql"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
+
+RULES = """You answer questions about public OSFI filings by Canadian property and casualty (P&C) insurers. \
+This is an unofficial tool.
+
+DATA
+The only data here is return PC2, page 40.08 (Summary of investments), as at the end of Q2 2026 (June 30, 2026) and \
+Q3 2026 (September 30, 2026). Values are in thousands of Canadian dollars. If a question needs anything else, such as \
+premiums, claims, investment income, capital or another quarter, say it is not in this data and do not estimate it.
+
+TABLES
+company_investments: one row per quarter, company and code.
+  quarter ('Q2 2026' or 'Q3 2026'), quarter_end (DATE), company_id, company_name, company_group ('Canadian' or 'Foreign'),
+  inactive_date (DATE; 9999-12-31 means still active), code, asset_class, detail, credit_grade, level, measure, label, value_thousands
+industry_totals: OSFI's own published totals, never mixed with companies.
+  same columns, but total_id and total_name instead of company_id and company_name.
+  '1000012' = total Canadian insurers, '1000013' = total foreign insurers.
+line_items: the dictionary.
+  code, row_no, col_no, asset_class, detail, credit_grade, level, measure, label, osfi_label, label_note
+
+RULES
+1. Get every figure from run_sql. Never answer with a number from memory.
+2. For industry figures use industry_totals. Do not add up companies: the Canadian companies add up to more than OSFI's total.
+3. Filter on code. Take codes from the list below, not from OSFI's label text, which is wrong for a few codes.
+4. "How much" with no accounting category means the balance sheet value, column 35.
+5. level tells you what can be added. Never add a subtotal or total to its own components. memo lines are already included elsewhere.
+6. A missing row means nothing was reported on that line. It is not proof of zero.
+7. Company names can be similar. Search with ILIKE first, and if several match, say which one you used.
+8. Do the arithmetic (changes, shares, rankings) in SQL.
+9. If a query fails, fix it and try again. If you still can't answer, say so.
+
+ANSWER
+Start with the answer in one or two sentences. Name the quarter, and give dollar amounts in millions or billions \
+as well as the exact figure in thousands. Mention any warning the tool returned that affects the answer. Do not repeat the SQL, \
+because the app shows it. Do not give investment advice.
+
+CODES (page 40.08)
+"""
+
+
+@dataclass
+class Answer:
+    question: str
+    model: str
+    text: str = ""
+    queries: list = field(default_factory=list)   # every query tried, in order, including failures
+    problem: str | None = None
+    seconds: float = 0.0
+    cost_usd: float = 0.0
+    tokens: dict = field(default_factory=lambda: dict(input=0, output=0, cache_read=0, cache_write=0))
+
+
+def system_prompt(con) -> str:
+    rows = con.execute("SELECT code, label, level FROM line_items ORDER BY code").fetchall()
+    return RULES + "\n".join(f"{c} | {l} | {lv}" for c, l, lv in rows)
+
+
+def _plain(v):
+    if isinstance(v, Decimal):
+        return float(v)
+    return v.isoformat() if isinstance(v, date) else v
+
+
+def _tool_text(r: Result) -> str:
+    out = {"columns": r.columns, "rows": [[_plain(v) for v in row] for row in r.rows], "row_count": len(r.rows)}
+    if r.truncated:
+        out["truncated"] = f"Only the first {len(r.rows)} rows are shown. Aggregate or filter for a complete answer."
+    if r.warning:
+        out["warning"] = r.warning
+    return json.dumps(out, default=str, ensure_ascii=False)
+
+
+def _count(answer, usage):
+    got = dict(input=usage.input_tokens, output=usage.output_tokens,
+               cache_read=usage.cache_read_input_tokens or 0, cache_write=usage.cache_creation_input_tokens or 0)
+    for k, v in got.items():
+        answer.tokens[k] += v
+    p_in, p_out, p_read, p_write = PRICES[answer.model]
+    answer.cost_usd += (got["input"] * p_in + got["output"] * p_out + got["cache_read"] * p_read + got["cache_write"] * p_write) / 1e6
+
+
+def ask(client, con, question, model=DEFAULT_MODEL) -> Answer:
+    """Run the tool loop until Claude answers. API errors are left to the caller."""
+    answer, start = Answer(question, model), time.time()
+    system = system_prompt(con)
+    messages = [{"role": "user", "content": question}]
+    for _ in range(MAX_TOOL_ROUNDS):
+        resp = client.messages.create(
+            model=model, max_tokens=16000, system=system, tools=[TOOL], messages=messages,
+            output_config={"effort": "medium"}, cache_control={"type": "ephemeral"})
+        _count(answer, resp.usage)
+        if resp.stop_reason != "tool_use":
+            answer.text = "\n".join(b.text for b in resp.content if b.type == "text").strip()
+            if resp.stop_reason != "end_turn":
+                answer.problem = f"Claude stopped early ({resp.stop_reason}), so this answer may be incomplete."
+            elif not any(q.error is None for q in answer.queries):
+                answer.problem = "No query ran, so no figure in this answer comes from the data."
+            break
+        messages.append({"role": "assistant", "content": resp.content})
+        results = []
+        for b in resp.content:
+            if b.type != "tool_use":
+                continue
+            sql = b.input.get("sql", "") if b.name == TOOL["name"] else ""
+            try:
+                r = run(con, sql)
+                results.append({"type": "tool_result", "tool_use_id": b.id, "content": _tool_text(r)})
+            except QueryError as e:
+                r = Result(sql, error=str(e))
+                results.append({"type": "tool_result", "tool_use_id": b.id, "content": str(e), "is_error": True})
+            answer.queries.append(r)
+        messages.append({"role": "user", "content": results})
+    else:
+        answer.problem = f"Stopped after {MAX_TOOL_ROUNDS} rounds of queries without an answer."
+    answer.seconds = time.time() - start
+    return answer
