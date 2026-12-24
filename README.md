@@ -48,6 +48,23 @@ Haiku 5.5 is the default model to keep the cost low.
 The first needs no API key. The second is billed, and runs only after every answer in `evals/questions.json` is marked verified.
 Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 
+## Results
+
+Run on 2026-12-24: 15 questions, each asked once per model, all answers read by hand as well as scored.
+
+| Model | Correct | Cost (US$) | Average time |
+| --- | ---: | ---: | ---: |
+| Haiku 5.5 | 15 of 15 | 0.017 | 4.0 s |
+| Sonnet 5.6 | 15 of 15 | 0.269 | 3.8 s |
+| Opus 5.6 | 15 of 15 | 0.567 | 5.4 s |
+
+Read these with care:
+
+- The app's instructions were adjusted after earlier runs on these same questions, so this isn't a test on unseen questions.
+  In the run before the last change, all three models scored 14 of 15.
+- Fifteen questions on one page of one return is a small test. It doesn't show the models are equal on harder questions.
+- Costs are estimated from token counts and list prices.
+
 ## Credit
 
 Adapted from [awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps) by Shubham Saboo, Apache-2.0. See `NOTICE` for what changed.

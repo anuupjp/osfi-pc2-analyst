@@ -43,8 +43,11 @@ def unsupported(text, queries, question=""):
             elif word:
                 # v in thousands, or already converted by the query to the unit written here
                 forms = (v * 1000 / SCALE[word], v) + ((v / SCALE[word],) if in_dollars else ())
-            else:
+            elif dollar:
                 forms = (v, v * 1000)
+            else:
+                # A bare number is often a table cell whose unit is in the column heading
+                forms = (v, v * 1000, v / 1000, v / 1e6)
             if any(abs(number - f) <= half for f in forms):
                 ok = True
                 break

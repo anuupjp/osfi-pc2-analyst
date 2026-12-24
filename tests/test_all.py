@@ -181,6 +181,8 @@ def test_unsupported_figures():
         assert unsupported(ok, q) == [], ok
     assert unsupported("about $1.79 billion", q) == ["$1.79 billion"]
     assert unsupported("$82.65 million", q) == ["$82.65 million"]
+    assert unsupported("| C$ millions |\n|---|\n| 82,648.6 |", q) == []
+    assert unsupported("| 1,785.3 |", q) == ["1,785.3"]
     assert unsupported("up 2.5%", q) == ["2.5%"]
     assert unsupported("None is above $5 billion", q, "Which hold over $5 billion?") == []
     failed = [NS(error="x", columns=["a"], rows=[])]
