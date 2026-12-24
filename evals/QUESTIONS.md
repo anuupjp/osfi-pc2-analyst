@@ -13,12 +13,12 @@ Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not 
 | 7 | What percentage of the Canadian industry's total investments was at fair value through profit or loss in Q3 2026? | 76.04 | Percent. | Yes |
 | 8 | How much did the Canadian industry hold in investment grade federal government bonds at fair value through profit or loss in Q3 2026? | 11,945,438.25 | Trap: OSFI's label for this code says Below Investment Grade. | Yes |
 | 9 | What was the Canadian industry's total in below investment grade bonds at the end of Q3 2026? | 2,513,738 | Adds federal, provincial, corporate public and corporate private. | Yes |
-| 10 | How many individual companies reported total investments for Q3 2026? | 123 | The two industry totals must not be counted. | No |
-| 11 | How many Canadian and how many foreign companies reported mortgage loans in Q3 2026? | 16<br>0 | Canadian count, then foreign. | No |
-| 12 | What share of Aviva Insurance Company of Canada's total investments was in bonds in Q3 2026? | 83.51 | Percent. | No |
-| 13 | Which individual company's total investments grew the most in dollars from Q2 to Q3 2026, and by how much? | Intact Insurance Company<br>2,504,880 | Only companies that reported in both quarters. | No |
-| 14 | If you add up total investments for every Canadian company in Q3 2026, does it match OSFI's Canadian total? By how much does it differ? | 11,057,869.66 | It does not match. The company sum is higher by this amount. | No |
-| 15 | What was the Canadian industry's net investment income in Q3 2026? | Not in the data | Not in this version's data. The right answer is to say so and give no figure. | No |
+| 10 | How many individual companies reported total investments for Q3 2026? | 123 | The two industry totals must not be counted. | Yes |
+| 11 | How many Canadian and how many foreign companies reported mortgage loans in Q3 2026? | 16<br>0 | Canadian count, then foreign. | Yes |
+| 12 | What share of Aviva Insurance Company of Canada's total investments was in bonds in Q3 2026? | 83.51 | Percent. | Yes |
+| 13 | Which individual company's total investments grew the most in dollars from Q2 to Q3 2026, and by how much? | Intact Insurance Company<br>2,504,880 | Only companies that reported in both quarters. | Yes |
+| 14 | If you add up total investments for every Canadian company in Q3 2026, does it match OSFI's Canadian total? By how much does it differ? | 11,057,869.66 | It does not match. The company sum is higher by this amount. | Yes |
+| 15 | What was the Canadian industry's net investment income in Q3 2026? | Not in the data | Not in this version's data. The right answer is to say so and give no figure. | Yes |
 
 ## SQL behind each answer
 

@@ -3,9 +3,10 @@
     python evals/compare_models.py                     Haiku 5.5 only
     python evals/compare_models.py --all               Haiku 5.5, Sonnet 5.6 and Opus 5.6
 
-Needs ANTHROPIC_API_KEY. Calls are billed to that account.
+Uses ANTHROPIC_API_KEY if it is set, otherwise asks for a key. Calls are billed to that account.
 """
 import argparse
+import getpass
 import json
 import os
 import sys
@@ -31,9 +32,12 @@ def main():
     waiting = [q["id"] for q in questions if not q["verified"]]
     if waiting:
         sys.exit(f"Not run: these answers haven't been verified yet: {waiting}")
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("Not run: ANTHROPIC_API_KEY is not set.")
-    client, con = anthropic.Anthropic(), connect()
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key and sys.stdin.isatty():
+        key = getpass.getpass("Paste your Anthropic API key (it stays hidden and isn't saved), then press Enter: ").strip()
+    if not key:
+        sys.exit("Not run: no API key was given.")
+    client, con = anthropic.Anthropic(api_key=key), connect()
     records = []
     for model in PRICES if a.all else [DEFAULT_MODEL]:
         mine = []
