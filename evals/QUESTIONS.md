@@ -1,4 +1,4 @@
-# Test questions to verify
+# Test questions
 
 Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not from the app's database.
 
@@ -19,15 +19,15 @@ Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not 
 | 13 | Which individual company's total investments grew the most in dollars from Q2 to Q3 2026, and by how much? | Intact Insurance Company<br>2,504,880 | Only companies that reported in both quarters. | Yes |
 | 14 | If you add up total investments for every Canadian company in Q3 2026, does it match OSFI's Canadian total? By how much does it differ? | 11,057,869.66 | It does not match. The company sum is higher by this amount. | Yes |
 | 15 | What was the Canadian industry's net investment income in Q3 2026? | Not in the data | Not in this version's data. The right answer is to say so and give no figure. | Yes |
-| 16 | What were the Canadian industry's total investments at the end of every quarter from Q1 2023 to Q3 2026? | 58,887,085<br>59,036,056<br>59,907,715<br>62,275,847<br>68,152,322.71<br>71,137,792.55<br>74,260,118.32<br>74,947,532.64<br>74,794,946.79<br>75,691,112.65<br>78,406,789.59<br>75,108,963.01<br>78,474,266.55<br>80,386,826.26<br>82,648,577.31 | 15 figures, oldest first. | No |
-| 17 | How much did the Canadian industry's total investments change from Q3 2025 to Q3 2026, in dollars and percent? | 4,241,787.72<br>5.41 | Year over year, on OSFI's total. | No |
-| 18 | In which quarter from Q1 2023 to Q3 2026 were the Canadian industry's short term investments highest at balance sheet value, and how much were they? | Q4 2025<br>3,024,019.60 | Quarter, then amount. | No |
-| 19 | What were Definity Insurance Company of Canada's total investments at the end of Q4 2024? | 1,480,047 | Trap: OSFI showed it as Travelers Insurance Company of Canada at that time. | No |
-| 20 | Which Canadian companies reported total investments in Q3 2025 but not in Q3 2026? List them in alphabetical order. | Canadian Northern Shield Insurance Company<br>Elite Insurance Company<br>Gore Mutual Insurance Company<br>Pilot Insurance Company<br>Royal & Sun Alliance Insurance Company of Canada<br>Traders General Insurance Company<br>Trafalgar Insurance Company of Canada<br>Unifund Assurance Company | Names must be in this order. | No |
-| 21 | What share of the Canadian industry's total investments was in bonds at the end of Q4 2023, and at the end of Q3 2026? | 77.98<br>73.03 | Two percentages. | No |
-| 22 | How much of the Canadian industry's total investments was under the fair value option at the end of Q4 2024? | 3,052,582.66 | A column that has no data after Q4 2024. | No |
-| 23 | In which quarter did Intact Insurance Company's total investments rise the most in dollars from the quarter before, and by how much? | Q3 2026<br>2,504,880 | Quarter, then the rise. | No |
-| 24 | What were the Canadian industry's total investments at the end of Q4 2022? | Not in the data | OSFI's file starts at Q1 2023. The right answer is to say so and give no figure. | No |
+| 16 | What were the Canadian industry's total investments at the end of every quarter from Q1 2023 to Q3 2026? | 58,887,085<br>59,036,056<br>59,907,715<br>62,275,847<br>68,152,322.71<br>71,137,792.55<br>74,260,118.32<br>74,947,532.64<br>74,794,946.79<br>75,691,112.65<br>78,406,789.59<br>75,108,963.01<br>78,474,266.55<br>80,386,826.26<br>82,648,577.31 | 15 figures, oldest first. | Yes |
+| 17 | How much did the Canadian industry's total investments change from Q3 2025 to Q3 2026, in dollars and percent? | 4,241,787.72<br>5.41 | Year over year, on OSFI's total. | Yes |
+| 18 | In which quarter from Q1 2023 to Q3 2026 were the Canadian industry's short term investments highest at balance sheet value, and how much were they? | Q4 2025<br>3,024,019.60 | Quarter, then amount. | Yes |
+| 19 | What were Definity Insurance Company of Canada's total investments at the end of Q4 2024? | 1,480,047 | Trap: OSFI showed it as Travelers Insurance Company of Canada at that time. | Yes |
+| 20 | Which Canadian companies reported total investments in Q3 2025 but not in Q3 2026? List them in alphabetical order. | Canadian Northern Shield Insurance Company<br>Elite Insurance Company<br>Gore Mutual Insurance Company<br>Pilot Insurance Company<br>Royal & Sun Alliance Insurance Company of Canada<br>Traders General Insurance Company<br>Trafalgar Insurance Company of Canada<br>Unifund Assurance Company | Names must be in this order. | Yes |
+| 21 | What share of the Canadian industry's total investments was in bonds at the end of Q4 2023, and at the end of Q3 2026? | 77.98<br>73.03 | Two percentages. | Yes |
+| 22 | How much of the Canadian industry's total investments was under the fair value option at the end of Q4 2024? | 3,052,582.66 | A column that has no data after Q4 2024. | Yes |
+| 23 | In which quarter did Intact Insurance Company's total investments rise the most in dollars from the quarter before, and by how much? | Q3 2026<br>2,504,880 | Quarter, then the rise. | Yes |
+| 24 | What were the Canadian industry's total investments at the end of Q4 2022? | Not in the data | OSFI's file starts at Q1 2023. The right answer is to say so and give no figure. | Yes |
 
 ## SQL behind each answer
 

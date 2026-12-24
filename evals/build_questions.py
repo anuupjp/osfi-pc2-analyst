@@ -95,7 +95,7 @@ def main():
         same = question in old and old[question]["expected"] == expected
         out.append(dict(id=i, question=question, expected=expected, note=note, verified=same and old[question]["verified"], sql=sql))
     path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", "utf-8")
-    lines = ["# Test questions to verify", "", "Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, "
+    lines = ["# Test questions", "", "Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, "
              "not from the app's database.", "", "| # | Question | Expected answer | Note | Verified |", "| --- | --- | --- | --- | --- |"]
     for q in out:
         ans = "<br>".join(x if isinstance(x, str) else f"{x:,.2f}".removesuffix(".00") for x in q["expected"]) or "Not in the data"

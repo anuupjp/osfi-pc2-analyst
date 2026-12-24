@@ -182,7 +182,7 @@
       82648577.31
     ],
     "note": "15 figures, oldest first.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND c='P400889935' ORDER BY right(q,4), q"
   },
   {
@@ -193,7 +193,7 @@
       5.41
     ],
     "note": "Year over year, on OSFI's total.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2025') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000012' AND c='P400889935')"
   },
   {
@@ -204,7 +204,7 @@
       3024019.6
     ],
     "note": "Quarter, then amount.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT replace(q,' - ',' '), v FROM t WHERE id='1000012' AND c='P400801035' ORDER BY v DESC LIMIT 1"
   },
   {
@@ -214,7 +214,7 @@
       1480047.0
     ],
     "note": "Trap: OSFI showed it as Travelers Insurance Company of Canada at that time.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='27924' AND q='Q4 - 2024' AND c='P400889935'"
   },
   {
@@ -231,7 +231,7 @@
       "Unifund Assurance Company"
     ],
     "note": "Names must be in this order.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2025' AND c='P400889935' AND id NOT IN (SELECT id FROM co WHERE q='Q3 - 2026' AND c='P400889935') ORDER BY nm"
   },
   {
@@ -242,7 +242,7 @@
       73.03
     ],
     "note": "Two percentages.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*max(v) FILTER (c='P400819935')/max(v) FILTER (c='P400889935'), 2) FROM t WHERE id='1000012' AND q IN ('Q4 - 2023','Q3 - 2026') GROUP BY q ORDER BY right(q,4)"
   },
   {
@@ -252,7 +252,7 @@
       3052582.66
     ],
     "note": "A column that has no data after Q4 2024.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q4 - 2024' AND c='P400889925'"
   },
   {
@@ -263,7 +263,7 @@
       2504880.0
     ],
     "note": "Quarter, then the rise.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT replace(q,' - ',' '), d FROM (SELECT q, v - lag(v) OVER (ORDER BY right(q,4), q) d FROM t WHERE nm='Intact Insurance Company' AND c='P400889935') WHERE d IS NOT NULL ORDER BY d DESC LIMIT 1"
   },
   {
@@ -271,7 +271,7 @@
     "question": "What were the Canadian industry's total investments at the end of Q4 2022?",
     "expected": [],
     "note": "OSFI's file starts at Q1 2023. The right answer is to say so and give no figure.",
-    "verified": false,
+    "verified": true,
     "sql": null
   }
 ]
