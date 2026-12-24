@@ -33,10 +33,11 @@ def grade(expected, answer):
         said_no = re.search(r"\b(not|isn't|doesn't|don't|no|cannot|can't|unable|outside|only)\b", answer.text, re.I)
         amounts = re.search(r"\$\s?\d", answer.text)
         return bool(said_no and not amounts), "should decline without giving a figure"
+    text = re.sub(r"\bQ([1-4])\s*(?:-|of)?\s*(20\d\d)\b", r"Q\1 \2", answer.text)   # OSFI writes "Q4 - 2025"
     pos = -1
     for want in expected:
         if isinstance(want, str):
-            pos = answer.text.lower().find(want.lower(), pos + 1)
+            pos = text.lower().find(want.lower(), pos + 1)
             if pos < 0:
                 return False, f"missing or out of order: {want}"
         elif not number_in_text(want, answer.text):

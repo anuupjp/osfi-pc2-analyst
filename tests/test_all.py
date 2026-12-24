@@ -269,6 +269,13 @@ def test_all_quarters_table_matches_the_data(con):
     assert total["Q1 2023"] == 58887085 and total["Q3 2026"] == 82648577.31
 
 
+def test_grading_accepts_osfis_way_of_writing_a_quarter():
+    from types import SimpleNamespace
+    for text in ("Q4 - 2025: 3,024,019.6", "Q4 2025: 3,024,019.6"):
+        assert grade(["Q4 2025", 3024019.6], SimpleNamespace(text=text, problem=None))[0]
+    assert not grade(["Q4 2025", 3024019.6], SimpleNamespace(text="Q3 - 2025: 3,024,019.6", problem=None))[0]
+
+
 @needs_db
 def test_definitions_page_is_up_to_date(con):
     from osfi_pc2.definitions import PAGE_PATH, build

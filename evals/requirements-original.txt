@@ -1,0 +1,7 @@
+# For compare_with_original.py only. These are the versions the original app's own requirements installed on 2026-12-24,
+# plus anthropic, which is needed to run it on Claude.
+agno==3.3.6
+anthropic==2.25.0
+duckdb==2.0.1
+numpy==2.5.5
+pandas==2.3.3
