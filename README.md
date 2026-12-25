@@ -1,11 +1,35 @@
 # OSFI PC2 Analyst (unofficial)
 
-Ask questions in plain English about public OSFI filings by Canadian P&C insurers. Claude writes the SQL,
-DuckDB runs it, and the app shows both the answer and every query behind it.
+**How much do Canada's P&C insurers have invested?** Add up every Canadian company in OSFI's public file for Q3 2026 and you get C$93.7 billion.
+OSFI's own total is C$82.6 billion. The obvious answer is C$11 billion too high, probably because parents and subsidiaries report the same assets.
 
-It covers one page of one return, PC2 page 40.08 (Summary of investments), for all 15 quarters from Q1 2023 to Q3 2026.
+This app answers plain-English questions about that data and is built to avoid traps like this one. Claude writes the SQL, DuckDB runs it, and you see
+the answer with every query behind it.
+
+![The app explains that the Canadian companies add up to C$11.06 billion more than OSFI's total, and shows the SQL it used](docs/answer.png)
+
+*A real answer from the 2026-12-24 test run.*
+
+## Does the insurance knowledge help?
+
+I gave the same questions, data and model (Haiku 5.5) to this app and to the general-purpose data analyst app it started from.
+
+| | This app | Original app |
+| --- | ---: | ---: |
+| 24 questions used while building this app | 24 correct | 17 correct |
+| 10 new questions, mostly peer analysis | 10 correct | 8 correct |
+| Cost of all 34 questions (US$) | 0.06 | 0.46 |
+
+The original mostly went wrong on double counted totals, a renamed company and a wrong label in OSFI's file. This is a small test, and this app also made
+mistakes in its side remarks. [See the full comparison and its limits](#compared-with-the-original-app).
+
+## What it covers
+
+One page of one return, PC2 page 40.08 (Summary of investments), for all 15 quarters from Q1 2023 to Q3 2026.
 A second tab shows every line by quarter for any company or the whole industry, without using Claude.
 Not affiliated with or endorsed by OSFI.
+
+![The All quarters table, with the Canadian industry's investments by line and quarter](docs/all-quarters.png)
 
 ## Set up
 
@@ -49,6 +73,8 @@ Haiku 5.5 is the default model to keep the cost low.
 - Four companies changed name. The app uses the latest name and keeps the one reported each quarter.
 - In Q1 2024 one foreign insurer's corporate private bonds are split by accounting category on the wrong row. Its balance sheet values are fine.
 - Some investment grade federal bond codes carry a "Below Investment Grade" label. The app uses the code and keeps OSFI's label beside it.
+- "Government - Federal" bonds may include other countries' bonds, because OSFI's instructions count OECD central governments as government.
+  The file doesn't show the split.
 - Values are in thousands of Canadian dollars, from OSFI's P&C return instructions
   ([units](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions),
   [currency](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-ii-filing-requirements)).
@@ -65,7 +91,9 @@ Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 
 ## Results
 
-**Current version, all 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
+These scores are from before the latest changes, which added a note on federal bonds and aimed to reduce wrong side remarks.
+
+**All 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
 5.0 seconds on average. Every answer was also read by hand, because the scoring only checks the main figures. No wrong figures were found,
 but a few answers carried a caution about the data that the question didn't need.
 
@@ -80,9 +108,9 @@ but a few answers carried a caution about the data that the question didn't need
 Read these with care:
 
 - The app was adjusted after earlier runs on these same questions, so this isn't a test on unseen questions. Before the last changes,
-  the first version scored 14 of 15 on every model. The current one already scored 24 of 24, but some answers had wrong side remarks,
+  the first version scored 14 of 15 on every model. The 15-quarter version already scored 24 of 24, but some answers had wrong side remarks,
   such as naming the wrong runner-up quarter.
-- Sonnet and Opus haven't been run on the current version.
+- Sonnet and Opus haven't been run on the 15-quarter version.
 - Two dozen questions on one page of one return is a small test. It doesn't show how the app does on harder questions.
 - Costs are estimated from token counts and list prices.
 
@@ -137,8 +165,8 @@ finished. Nothing in this app was changed between writing them and running them,
   counted investment grade federal bonds as below investment grade because of OSFI's wrong label. In question 33 it gave billions as millions.
 - **What it got right:** the rankings, shares and growth rates in the peer questions, and it correctly declined the question the data can't answer.
 - **This app's side remarks weren't all right.** In question 31 it counted 18 companies correctly but named the wrong one as the smallest. In question 25
-  it said no quarter was named when one was. In question 27 it suggested a renamed company was probably a different one. These are left as they
-  are, because fixing them would mean the app was adjusted on these questions too.
+  it said no quarter was named when one was. In question 27 it suggested a renamed company was probably a different one. The app
+  has since been changed to avoid these, so the ten questions no longer count as new. The scores above are from before that change.
 - Ten questions is a small sample, and they were drafted by the same assistant that helped build this app, then approved by the author.
 
 ## Credit

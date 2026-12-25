@@ -1,5 +1,6 @@
 """Ask Claude a question. Claude can only answer through one read-only SQL tool."""
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -40,7 +41,7 @@ line_items: the dictionary.
   code, row_no, col_no, asset_class, detail, credit_grade, level, measure, label, osfi_label, label_note
 
 RULES
-1. Get every figure from run_sql. Never answer with a number from memory.
+1. Get every figure from run_sql. Never answer with a number from memory, and don't add facts about a company that aren't in the data.
 2. For industry figures use industry_totals. Don't add up companies to get an industry figure, and don't volunteer such a sum: \
 the Canadian companies add up to more than OSFI's total. If the user asks for a sum of companies, or how it compares with OSFI's total, \
 do it in SQL, give both figures and the difference, and say which one is OSFI's. Overlap between parents and subsidiaries is the likely \
@@ -56,18 +57,23 @@ say which one you used, name the others, and give their figure or say they repor
 8. Do all arithmetic (totals, changes, shares, rankings) in SQL. Never add up or work out a figure yourself from returned rows. \
 If a figure was not in a query result, run a query for it or leave it out. The same goes for extra \
 facts you add, such as a runner-up: take them from a query sorted by value, never by looking through a list in date order. \
-When a result has one row per quarter, quarters_highest_to_lowest gives the order: use it for any highest, lowest or next highest.
-9. Only if the question names no quarter at all, use the latest, Q3 2026, and say so. If it names a quarter, don't say that it didn't.
+When a result has one row per quarter, quarters_highest_to_lowest gives the order: use it for any highest, lowest or next highest. \
+In longer results the first column, #, numbers the rows. To name the smallest or last member of a group, run a query that returns only that one.
+9. The app adds a line under the question when it names no period. Only then use the latest quarter, Q3 2026, and say that you did. \
+Without that line, never say that no quarter was named.
 10. Order time by quarter_end, never by quarter, which sorts as text. For several quarters, return one row per quarter. For many lines \
 over many quarters, return one row per line and one column per quarter, using max(value_thousands) FILTER (quarter = '...'), so the result \
 stays under the row limit. Balances from different quarters must never be added together.
 11. The set of companies changes. When you compare a sum, count or ranking of companies across quarters, say if companies started or stopped \
 reporting in between. Find them with NOT IN, once in each direction, and never say that none did without that check. company_name is a company's latest name and reported_name is the name OSFI showed that quarter. A few companies \
-changed name, so follow company_id over time, and mention the earlier name when it matters.
+changed name, so follow company_id over time, and mention the earlier name when it matters. The same company_id is always the same company, \
+so when its name differs between quarters, say it was renamed and never suggest it is a different company.
 12. If a query fails, fix it and try again. If you still can't answer, say so.
+13. OSFI's "Government" bonds cover OECD central governments, so the federal rows, 110 and 115, may include other countries' bonds as well as \
+Canada's. Say so in one sentence whenever the answer gives a figure for federal government bonds. The file does not show how much is Canadian.
 
 KNOWN BREAKS OVER TIME
-Mention a break when the answer uses that quarter, or compares a quarter before it with one on or after it. Otherwise leave it out.
+Mention a break when the answer uses that quarter, or compares a quarter before it with one on or after it. Otherwise leave it out: an answer about Q3 2026 alone needs none of these.
 - Q1 2024: six TD and RBC insurers (company_id 27833, 27839, 27935, 27955, 27968, 27988) have data only from this quarter, so part of the \
 Canadian industry's rise from Q4 2023 comes from more companies reporting, not from growth.
 - Q4 2025: OSFI's Canadian total falls, mostly in bonds, while the companies' own figures add up to more than the quarter before. From then on \
@@ -129,8 +135,15 @@ def _quarters_ranked(r: Result) -> dict:
     return out
 
 
+def _names_period(question) -> bool:
+    return bool(re.search(r"\bQ[1-4]\b|\b(19|20)\d\d\b|quarter|year|month|period|latest|recent|current|since|trend|over time|histor", question, re.I))
+
+
 def _tool_text(r: Result) -> str:
-    out = {"columns": r.columns, "rows": [[_plain(v) for v in row] for row in r.rows], "row_count": len(r.rows)}
+    rows, columns = [[_plain(v) for v in row] for row in r.rows], list(r.columns)
+    if len(rows) > 5:   # numbered, because models miscount their place in a long list
+        rows, columns = [[i, *row] for i, row in enumerate(rows, 1)], ["#", *columns]
+    out = {"columns": columns, "rows": rows, "row_count": len(rows)}
     ranked = _quarters_ranked(r)
     if ranked:
         out["quarters_highest_to_lowest"] = ranked
@@ -154,7 +167,8 @@ def ask(client, con, question, model=DEFAULT_MODEL) -> Answer:
     """Run the tool loop until Claude answers. API errors are left to the caller."""
     answer, start = Answer(question, model), time.time()
     system = system_prompt(con)
-    messages = [{"role": "user", "content": question}]
+    note = "" if _names_period(question) else "\n\n(Added by the app: this question names no period.)"
+    messages = [{"role": "user", "content": question + note}]
     for _ in range(MAX_TOOL_ROUNDS):
         resp = client.messages.create(
             model=model, max_tokens=16000, system=system, tools=[TOOL], messages=messages,

@@ -57,7 +57,8 @@ with table_tab:
         old = earlier_names(data, entity)
     quarters = list(table.columns[2:])
     st.caption("C$ thousands. None means nothing was reported, which isn't the same as zero. "
-               "Memo lines are already included in the lines above, so don't add them.")
+               "Memo lines are already included in the lines above, so don't add them. "
+               "Federal government bonds may include those of other OECD countries.")
     st.dataframe(table, hide_index=True, height="content", alt=f"Investments of {names[entity]} by line and quarter",
                  column_config={"Line": st.column_config.TextColumn(pinned=True),
                                 **{q: st.column_config.NumberColumn(format="localized") for q in quarters}})

@@ -193,6 +193,23 @@ def test_quarters_are_ranked_for_claude(con):
 
 
 @needs_db
+def test_long_results_are_numbered_for_claude(con):
+    sql = "SELECT company_name FROM company_investments WHERE code = 'P400889935' AND quarter = 'Q3 2026' ORDER BY value_thousands DESC LIMIT {}"
+    long, short = (json.loads(agent._tool_text(run(con, sql.format(n)))) for n in (6, 5))
+    assert long["columns"][0] == "#" and [r[0] for r in long["rows"]] == [1, 2, 3, 4, 5, 6]
+    assert short["columns"] == ["company_name"]
+
+
+@needs_db
+def test_claude_is_told_only_when_no_period_is_named(con):
+    for question, told in [("Which five Canadian insurers are largest?", True), ("Largest insurers in Q3 2026?", False),
+                           ("How have bonds changed over time?", False)]:
+        client = FakeClient(DONE)
+        agent.ask(client, con, question)
+        assert ("names no period" in client.calls[0]["messages"][0]["content"]) == told
+
+
+@needs_db
 def test_loop_flags_problems(con):
     assert "No query ran" in agent.ask(FakeClient(DONE), con, "q").problem
     assert "refusal" in agent.ask(FakeClient(("refusal",)), con, "q").problem
