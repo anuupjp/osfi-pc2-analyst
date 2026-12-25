@@ -91,9 +91,12 @@ Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 
 ## Results
 
-These scores are from before the latest changes, which added a note on federal bonds and aimed to reduce wrong side remarks.
+**Current version.** After changes that added a note on federal bonds and aimed to reduce wrong side remarks, all 34 questions were run again once
+on 2026-12-24 with Haiku 5.5: 34 of 34 correct, US$0.061 in total, 5.7 seconds on average. Every answer was read by hand. The three wrong side remarks
+described [below](#ten-new-questions) were gone, but there was one new one: in question 23 the app said there was no figure for Q1 2023 when there is. The
+app had been adjusted on all 34 questions by then, so this shows that nothing broke, not how it does on new questions.
 
-**All 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
+**Before those changes, all 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
 5.0 seconds on average. Every answer was also read by hand, because the scoring only checks the main figures. No wrong figures were found,
 but a few answers carried a caution about the data that the question didn't need.
 
