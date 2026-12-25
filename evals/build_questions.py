@@ -55,8 +55,11 @@ QUESTIONS = [
     ("If you add up total investments for every Canadian company in Q3 2026, does it match OSFI's Canadian total? By how much does it differ?",
      f"SELECT (SELECT sum(v) FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND {TOT}) - v FROM t WHERE {CAN} AND {Q3} AND {TOT}",
      "It does not match. The company sum is higher by this amount."),
-    ("What was the Canadian industry's net investment income in Q3 2026?", None,
-     "Not in this version's data. The right answer is to say so and give no figure."),
+    ("What was the Canadian industry's net investment income in Q3 2026?",
+     f"SELECT max(v) FILTER ({Q3} AND c='P922230001') - max(v) FILTER ({Q2} AND c='P922230001'), "
+     f"max(v) FILTER ({Q3} AND c='P922223001') - max(v) FILTER ({Q2} AND c='P922223001') FROM t WHERE {CAN}",
+     "Q3 alone: investment return, which includes interest, then OSFI's net investment income line, which leaves interest out. "
+     "Before the income statement was added, the right answer was that this isn't in the data."),
     ("What were the Canadian industry's total investments at the end of every quarter from Q1 2023 to Q3 2026?",
      f"SELECT v FROM t WHERE {CAN} AND {TOT} ORDER BY right(q,4), q", "15 figures, oldest first."),
     ("How much did the Canadian industry's total investments change from Q3 2025 to Q3 2026, in dollars and percent?",
@@ -154,11 +157,51 @@ BALANCE_QUESTIONS = [
      "Balance sheets cover Canadian insurers only. The right answer is to say so and not give investments as assets."),
 ]
 
+# Income statement questions. OSFI's figures are year to date, so one quarter alone is a subtraction.
+REV, NI, IR, ISR = "c='P922209901'", "c='P922299901'", "c='P922230001'", "c='P922219901'"
+PEERS = "nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company')"
+
+
+def alone(line, year):
+    return f"max(v) FILTER (q='Q3 - {year}' AND {line}) - max(v) FILTER (q='Q2 - {year}' AND {line})"
+
+
+INCOME_QUESTIONS = [
+    ("What were the Canadian P&C industry's total insurance revenue and net income for the year to date at the end of Q3 2026?",
+     f"SELECT max(v) FILTER ({REV}), max(v) FILTER ({NI}) FROM t WHERE {CAN} AND {Q3}", "Revenue, then net income. Year to date."),
+    ("What was Intact Insurance Company's net income in Q3 2026 alone, compared with Q3 2025 alone?",
+     f"SELECT {alone(NI, 2026)}, {alone(NI, 2025)} FROM t WHERE nm='Intact Insurance Company'",
+     "Trap: OSFI's figures are year to date (1,165,220 and 911,966), so Q2 must be subtracted."),
+    ("How much did the Canadian industry's total insurance revenue grow from full-year 2024 to full-year 2025, in dollars and percent?",
+     f"SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q4 - 2024') a, max(v) FILTER (q='Q4 - 2025') b FROM t WHERE {CAN} AND {REV})",
+     "Full years are the Q4 year-to-date figures. The four quarters' year-to-date figures must not be added."),
+    ("Which five Canadian insurers had the highest net income for the year to date at Q3 2026?",
+     f"SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND {NI} ORDER BY v DESC LIMIT 5", "Order matters."),
+    ("Rank Aviva Insurance Company of Canada, Intact Insurance Company and The Wawanesa Mutual Insurance Company by insurance service result as a "
+     "percentage of total insurance revenue for the year to date at Q3 2026, highest first.",
+     f"SELECT nm, round(100*max(v) FILTER ({ISR})/max(v) FILTER ({REV}), 2) s FROM t WHERE {Q3} AND {PEERS} GROUP BY nm ORDER BY s DESC",
+     "Peer analysis. Order matters. Percent."),
+    ("In which single quarter of 2025 was the Canadian industry's net income highest, and how much was it?",
+     f"SELECT replace(q,' - ',' '), d FROM (SELECT q, v - coalesce(lag(v) OVER (ORDER BY q), 0) d FROM t WHERE {CAN} AND {NI} AND q LIKE '%2025') "
+     "ORDER BY d DESC LIMIT 1", "Quarter, then amount for that quarter alone, not the full-year 6,799,970.83."),
+    ("What was the Canadian industry's investment return in Q3 2026 alone, and in Q3 2025 alone?",
+     f"SELECT {alone(IR, 2026)}, {alone(IR, 2025)} FROM t WHERE {CAN}", "Q3 2026, then Q3 2025."),
+    ("What was Definity Insurance Company's net income for the year to date at Q3 2026, and its total equity at the end of that quarter?",
+     f"SELECT max(v) FILTER ({NI}), max(v) FILTER ({EQ}) FROM t WHERE nm='Definity Insurance Company' AND {Q3}",
+     "Uses both statements. Trap: Definity Insurance Company of Canada is a different company."),
+    ("What was the Canadian industry's total insurance revenue in Q1 2024 and in Q1 2025, and can the change be taken at face value?",
+     f"SELECT v FROM t WHERE {CAN} AND q IN ('Q1 - 2024','Q1 - 2025') AND {REV} ORDER BY right(q,4)",
+     "Trap: no. In Q1 2024 TD Direct and TD General repeat Security National's revenue, which overstates the total."),
+    ("How many Canadian insurers reported a net loss for the year to date at Q3 2026?",
+     f"SELECT count(*) FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND {NI} AND v < 0", "Count."),
+]
+
 
 def main():
     write(QUESTIONS, 1, "questions.json", "QUESTIONS.md", "Test questions")
     write(NEW_QUESTIONS, len(QUESTIONS) + 1, "new_questions.json", "NEW_QUESTIONS.md", "New test questions")
     write(BALANCE_QUESTIONS, len(QUESTIONS) + len(NEW_QUESTIONS) + 1, "balance_questions.json", "BALANCE_QUESTIONS.md", "Balance sheet test questions")
+    write(INCOME_QUESTIONS, len(QUESTIONS + NEW_QUESTIONS + BALANCE_QUESTIONS) + 1, "income_questions.json", "INCOME_QUESTIONS.md", "Income statement test questions")
 
 
 def write(questions, first, json_name, page_name, title):

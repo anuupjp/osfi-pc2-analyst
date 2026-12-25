@@ -5,7 +5,7 @@
 It is built from dictionary.py and the loaded data, so edit those and run this again rather than editing the page.
 """
 from .config import ROOT
-from .dictionary import BALANCE_ROLLUPS, BALANCE_ROWS, COLUMNS, ROLLUPS, ROWS
+from .dictionary import BALANCE_ROLLUPS, BALANCE_ROWS, COLUMNS, INCOME_ROLLUPS, INCOME_ROWS, ROLLUPS, ROWS
 
 PAGE_PATH = ROOT / "DEFINITIONS.md"
 INSTRUCTIONS = ("https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/"
@@ -82,6 +82,54 @@ OSFI's Canadian total is the sum of the companies. The [filings that don't balan
     return out
 
 
+# Income statement lines OSFI's instructions explain, in our words
+INCOME_NOTES = {
+    "P9222010": "Contracts measured with the simpler method, mostly those of a year or less.",
+    "P9222120": "What the insurer pays for reinsurance less what it recovers. Negative is a cost.",
+    "P9222220": "Interest on cash, bonds, mortgage loans and other interest-bearing investments.",
+    "P9222230": "Realized and fair value gains, dividends and rental income, less related expenses. OSFI's label is \"Net investment income excluding segregated funds\".",
+    "P9222250": "Impairment losses. Positive is a cost.",
+    "P9222300": "Interest revenue plus other net investment income, less credit losses. The app gives this first for investment income.",
+    "P9222310": "The effect of time and interest rates on insurance contract balances. Usually negative.",
+    "P9222415": "The insurer's share of profits in subsidiaries, associates, joint ventures and pooled funds.",
+    "P9222999": "The app uses this line for net income or profit.",
+}
+
+
+def _income_section():
+    out = """
+## Income statement, pages 92.22 and 92.42
+
+Canadian insurers only, each on its own as on the balance sheet. OSFI's figures are for the **year to date**: Q3 covers the first three quarters.
+The app keeps two amounts for each line:
+
+- **Year to date:** OSFI's figure.
+- **Quarter only:** worked out by this project as the year to date less the quarter before. A line left blank in the quarter before counts as nil,
+  which is how OSFI's totals treat it. If the insurer didn't file for the quarter before, there is no quarter-only figure.
+
+The effect says how a line enters the total it belongs to. Expenses marked subtracted are positive numbers.
+
+| Code | Section | Line | Type | Effect | Note |
+| --- | --- | --- | --- | --- | --- |
+"""
+    for row, (section, line, level, sign) in INCOME_ROWS.items():
+        effect = {1: "Added", -1: "Subtracted", 0: "Not in any total"}[sign]
+        out += f"| `{row}01` | {section} | {line} | {level.capitalize()} | {effect} | {INCOME_NOTES.get(row, '')} |\n"
+    out += f"""
+The notes are in our words, partly from [OSFI's instructions]({INSTRUCTIONS}) for page 20.22, which also cover page 92.22. Read on 2026-12-25.
+From page 92.42 the app loads only the two totals. The detailed other comprehensive income lines aren't loaded.
+
+The load checks every total below for each company and quarter, and that OSFI's Canadian total is the sum of the companies.
+
+| Total | Equals |
+| --- | --- |
+"""
+    for parent, kids in INCOME_ROLLUPS.items():
+        parts = " ".join(("- " if INCOME_ROWS[k][3] < 0 else "+ ") + f"`{k}01`" for k in kids).removeprefix("+ ")
+        out += f"| `{parent}01` {INCOME_ROWS[parent][1]} | {parts} |\n"
+    return out
+
+
 def _row_name(row):
     asset_class, detail, _, level = ROWS[row]
     if level != "component":
@@ -95,7 +143,8 @@ def build(con) -> str:
     out = f"""# What the codes mean
 
 OSFI's file identifies every figure by a code, such as `P400811005`. This page explains the {len(codes)} codes on page 40.08 of return PC2,
-Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet codes](#balance-sheet-pages-9210-and-9211) follow.
+Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet](#balance-sheet-pages-9210-and-9211) and
+[income statement](#income-statement-pages-9222-and-9242) codes follow.
 
 **These are this project's reading of OSFI's codes and labels, not official OSFI wording.** For official definitions, see
 [OSFI's P&C return instructions]({INSTRUCTIONS}), under page 40.08.
@@ -163,7 +212,7 @@ The load checks these on the balance sheet value for every company and quarter, 
 From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below Investment Grade" on some columns. The same codes were labelled
 "Investment Grade" before that, and row `115` is the below investment grade row. The app goes by the code and keeps OSFI's label beside it.
 
-""" + _balance_section() + """
+""" + _balance_section() + _income_section() + """
 ## The two industry totals
 
 | Id | Meaning |
@@ -171,8 +220,8 @@ From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below 
 | `1000012` | OSFI's total for Canadian P&C insurers |
 | `1000013` | OSFI's total for foreign P&C insurers |
 
-Use these for industry figures. On page 40.08, adding up the Canadian companies gives more than OSFI's total. The balance sheet covers only
-`1000012`, and there OSFI's total is exactly the sum of the companies. See
+Use these for industry figures. On page 40.08, adding up the Canadian companies gives more than OSFI's total. The balance sheet and income
+statement cover only `1000012`, and there OSFI's total is exactly the sum of the companies. See
 [known issues in the data](README.md#known-issues-in-the-data) for this and other traps.
 
 ---

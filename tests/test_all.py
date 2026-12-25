@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 from grade import grade, number_in_text  # noqa: E402
 
 from osfi_pc2 import agent  # noqa: E402
-from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, measures  # noqa: E402
+from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, income_by_quarter, measures  # noqa: E402
 from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
 from osfi_pc2.figures import unsupported  # noqa: E402
@@ -39,9 +39,14 @@ def rows():
         out += [bs_row(i, n, "P92101401"), bs_row(i, n, "P92108901"), *(bs_row(i, n, c) for c in EQUITY_SIDE)]
     out.append(bs_row("1000013", "Total Foreign Property & Casualty", "P92108901", "7", "Foreign Property & Casualty"))
     out.append(bs_row("5", "Test Co", "P92108903", "7"))
+    # Income statement, rows 40 on: C$10 thousand of revenue by Q2 and 25 by Q3
+    for q, v in (("Q2 - 2026", "10"), ("Q3 - 2026", "25")):
+        for i, n in (("1000012", "Total Canadian Property & Casualty"), ("5", "Test Co")):
+            out += [[r[0], q, *r[2:]] for r in (bs_row(i, n, c, v) for c in PROFIT)]
     return out
 
 
+PROFIT = [f"P9222{r}01" for r in ("010", "099", "199", "440", "510", "999")] + ["P92423901"]
 EQUITY_SIDE = ["P921151001", "P921159901", "P921169901", "P921179901", "P921199901"]
 
 
@@ -56,7 +61,7 @@ def make(tmp_path, data, header=HEADER):
     return p
 
 
-def do_load(tmp_path, data, header=HEADER, n=40, figs=()):
+def do_load(tmp_path, data, header=HEADER, n=68, figs=()):
     return load(make(tmp_path, data, header), tmp_path / "out" / "x.duckdb", expected_rows=n, check_figures=figs,
                 expected_quarters=["Q2 - 2026", "Q3 - 2026"])
 
@@ -77,7 +82,7 @@ def change(i, col, val):
 
 
 @pytest.mark.parametrize("edit, message", [
-    (lambda d: d.pop(), "Expected 40 rows"),
+    (lambda d: d.pop(), "Expected 68 rows"),
     (change(0, 15, "abc"), "not numbers"),
     (change(0, 14, ""), "inactive dates"),
     (change(8, 11, "P400801035"), "more than once"),
@@ -87,6 +92,9 @@ def change(i, col, val):
     (change(0, 11, "P400877705"), "Unknown page 40.08 line"),
     (change(9, 15, "99"), "do not"),
     (change(0, 12, "PC2: something else"), "different labels"),
+    (change(40, 11, "P922277701"), "Unknown income statement line"),
+    (change(40, 15, "99"), "income statement totals do not equal their parts"),
+    (lambda d: [change(i, 15, "99")(d) for i in range(47, 54)], "income statement total is not the sum"),
     (change(24, 11, "P92107701"), "Unknown balance sheet line"),
     (change(24, 15, "99"), "do not equal their parts"),
     (lambda d: [change(i, 15, "99")(d) for i in (31, 32)], "do not equal their parts"),
@@ -309,6 +317,79 @@ def test_grading_accepts_osfis_way_of_writing_a_quarter():
     assert not grade(["Q4 2025", 3024019.6], SimpleNamespace(text="Q3 - 2025: 3,024,019.6", problem=None))[0]
 
 
+# ---- income statement
+
+def test_one_quarter_alone_is_a_subtraction(tmp_path):
+    data = rows()
+    late = ["2026", "Q3 - 2026", "T", "6", "Late Co", "Late Co", "Canadian Property & Casualty", "Canadian Property & Casualty", *data[0][8:]]
+    data += [[*late[:11], c, "PC2: y", "y", "9999-12-31", "0"] for c in PROFIT]     # filed Q3 but not Q2
+    data += [[*r[:15], "0"] for r in data if r[3] == "5" and r[11] == "P922209901" for r in [[*r[:11], "P922222001", *r[12:]]] if r[1] == "Q3 - 2026"]
+    do_load(tmp_path, data, n=68 + 7 + 1)
+    with connect(tmp_path / "out" / "x.duckdb") as c:
+        got = c.execute("SELECT quarter, company_id, year_to_date_thousands::INT, quarter_only_thousands::INT FROM company_income_statement "
+                        "WHERE line = 'Net income (loss)' ORDER BY ALL").fetchall()
+        blank_before = c.execute("SELECT quarter_only_thousands::INT FROM company_income_statement WHERE code = 'P922222001'").fetchall()
+    # Q2 has no Q1 filing before it in this file, so only Q3 can be worked out, and not for the company that didn't file Q2
+    assert got == [("Q2 2026", "5", 10, None), ("Q3 2026", "5", 25, 15), ("Q3 2026", "6", 0, None)]
+    assert blank_before == [(0,)]
+
+
+@needs_db
+def test_quarters_alone_add_up_to_the_year(con):
+    q = """SELECT count(*), count(*) FILTER (abs(y - s) > 0.01) FROM (SELECT code, year(quarter_end), sum(quarter_only_thousands) s,
+        max(year_to_date_thousands) FILTER (quarter LIKE 'Q4%') y FROM industry_income_statement WHERE level IN ('total', 'subtotal') AND year(quarter_end) < 2026 GROUP BY 1, 2)"""
+    n, off = con.execute(q).fetchone()
+    assert n == 30 and off == 0   # ten totals and subtotals, three full years
+
+
+@needs_db
+def test_income_warnings(con):
+    s = "SELECT quarter, {} FROM industry_income_statement WHERE code='P922299901' AND quarter IN ({}) GROUP BY quarter"
+    assert "filing errors" in run(con, s.format("max(quarter_only_thousands)", "'Q2 2024'")).warning
+    assert run(con, s.format("max(quarter_only_thousands)", "'Q3 2024'")).warning is None
+    added = "SELECT sum({}) FROM company_income_statement WHERE company_id='27906' AND code='P922299901' AND quarter IN ({})"
+    assert "never add" in run(con, added.format("year_to_date_thousands", "'Q1 2025','Q2 2025'")).warning
+    assert run(con, added.format("quarter_only_thousands", "'Q1 2025','Q2 2025'")).warning is None
+    assert run(con, added.format("year_to_date_thousands", "'Q2 2025'")).warning is None
+
+
+@needs_db
+def test_income_answers_agree_with_app_database(con):
+    q = {x["id"]: x["expected"] for x in json.loads((ROOT / "evals/income_questions.json").read_text("utf-8"))}
+    q[15] = json.loads((ROOT / "evals/questions.json").read_text("utf-8"))[14]["expected"]
+    assert sorted(q) == [15, *range(45, 55)]
+    flat = lambda s: [x if isinstance(x, str) else pytest.approx(float(x), abs=0.006) for row in run(con, s).rows for x in row]
+    pick = lambda line, amount: f"max({amount}_thousands) FILTER (line='{line}')"
+    ytd, alone = "year_to_date", "quarter_only"
+    co, ind, w = "company_income_statement", "industry_income_statement", "quarter='Q3 2026'"
+    ni, rev, isr = "Net income (loss)", "Total insurance revenue", "Insurance service result"
+    assert flat(f"SELECT {pick('Investment return', alone)}, {pick('Net investment income other than interest revenue', alone)} FROM {ind} WHERE {w}") == q[15]
+    assert flat(f"SELECT {pick(rev, ytd)}, {pick(ni, ytd)} FROM {ind} WHERE {w}") == q[45]
+    both = "quarter IN ('Q3 2025','Q3 2026') GROUP BY quarter_end ORDER BY quarter_end DESC"
+    assert flat(f"SELECT {pick(ni, alone)} FROM {co} WHERE company_id='27906' AND {both}") == q[46]
+    year = "(SELECT sum(quarter_only_thousands) FROM industry_income_statement WHERE line='Total insurance revenue' AND year(quarter_end)={})"
+    assert flat(f"SELECT {year.format(2025)}-{year.format(2024)}, 100*({year.format(2025)}/{year.format(2024)}-1)") == q[47]
+    assert flat(f"SELECT company_name, year_to_date_thousands FROM {co} WHERE {w} AND line='{ni}' ORDER BY 2 DESC LIMIT 5") == q[48]
+    assert flat(f"SELECT company_name, 100*{pick(isr, ytd)}/{pick(rev, ytd)} s FROM {co} WHERE {w} AND company_name IN ('Aviva Insurance Company of Canada',"
+                "'Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY 1 ORDER BY s DESC") == q[49]
+    assert flat(f"SELECT quarter, quarter_only_thousands FROM {ind} WHERE line='{ni}' AND quarter LIKE '%2025' ORDER BY 2 DESC LIMIT 1") == q[50]
+    assert flat(f"SELECT {pick('Investment return', alone)} FROM {ind} WHERE {both}") == q[51]
+    assert flat(f"SELECT year_to_date_thousands, (SELECT value_thousands FROM company_balance_sheet WHERE company_id='27882' AND {w} AND line='Total equity') "
+                f"FROM {co} WHERE company_id='27882' AND {w} AND line='{ni}'") == q[52]
+    assert flat(f"SELECT {pick(rev, ytd)} FROM {ind} WHERE quarter IN ('Q1 2024','Q1 2025') GROUP BY quarter_end ORDER BY quarter_end") == q[53]
+    assert flat(f"SELECT count(*) FROM {co} WHERE {w} AND line='{ni}' AND year_to_date_thousands < 0") == q[54]
+
+
+@needs_db
+def test_income_table_matches_the_data(con):
+    cells = 0
+    for i in balance_choices(con):
+        t = income_by_quarter(con, i, "year_to_date_thousands")
+        assert t.empty or t["Line"].is_unique
+        cells += int(t.iloc[:, 3:].notna().sum().sum())
+    assert cells == con.execute("SELECT (SELECT count(*) FROM company_income_statement) + (SELECT count(*) FROM industry_income_statement)").fetchone()[0]
+
+
 # ---- balance sheet
 
 @needs_db
@@ -363,7 +444,7 @@ def test_balance_table_matches_the_data(con):
 @needs_db
 def test_claude_gets_every_code_once(con):
     prompt = agent.system_prompt(con)
-    codes = [r[0] for r in con.execute("SELECT code FROM line_items UNION ALL SELECT code FROM balance_sheet_lines").fetchall()]
+    codes = [r[0] for r in con.execute("SELECT code FROM line_items UNION ALL SELECT code FROM balance_sheet_lines UNION ALL SELECT code FROM income_statement_lines").fetchall()]
     assert all(prompt.count(f"\n{c} | ") == 1 for c in codes)
 
 
@@ -406,8 +487,20 @@ def test_app_shows_the_balance_sheet(monkeypatch):
     assert not app.exception and "TD Direct" in app.warning[0].value
     t = app.dataframe[0].value.set_index("Line")
     assert t.loc["Total assets", "Q3 2026"] == 134318975.55
-    app.selectbox(key="balance_entity").set_value("27906").run()
+    app.selectbox(key="statement_entity").set_value("27906").run()
     assert not app.exception and not app.warning
+
+
+@needs_db
+def test_app_shows_the_income_statement(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    app.radio(key="source").set_value("Income statement").run()
+    assert not app.exception and "TD General" in app.warning[0].value
+    assert app.dataframe[0].value.set_index("Line").loc["Investment return", "Q3 2026"] == pytest.approx(68786.25)
+    app.selectbox(key="amount").set_value("year_to_date_thousands").run()
+    assert app.dataframe[0].value.set_index("Line").loc["Investment return", "Q3 2026"] == 2366864.11
 
 
 @needs_db

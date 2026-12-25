@@ -1,0 +1,123 @@
+[
+  {
+    "id": 45,
+    "question": "What were the Canadian P&C industry's total insurance revenue and net income for the year to date at the end of Q3 2026?",
+    "expected": [
+      52075945.82,
+      3998773.89
+    ],
+    "note": "Revenue, then net income. Year to date.",
+    "verified": false,
+    "sql": "SELECT max(v) FILTER (c='P922209901'), max(v) FILTER (c='P922299901') FROM t WHERE id='1000012' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 46,
+    "question": "What was Intact Insurance Company's net income in Q3 2026 alone, compared with Q3 2025 alone?",
+    "expected": [
+      240115.0,
+      492690.0
+    ],
+    "note": "Trap: OSFI's figures are year to date (1,165,220 and 911,966), so Q2 must be subtracted.",
+    "verified": false,
+    "sql": "SELECT max(v) FILTER (q='Q3 - 2026' AND c='P922299901') - max(v) FILTER (q='Q2 - 2026' AND c='P922299901'), max(v) FILTER (q='Q3 - 2025' AND c='P922299901') - max(v) FILTER (q='Q2 - 2025' AND c='P922299901') FROM t WHERE nm='Intact Insurance Company'"
+  },
+  {
+    "id": 47,
+    "question": "How much did the Canadian industry's total insurance revenue grow from full-year 2024 to full-year 2025, in dollars and percent?",
+    "expected": [
+      1973926.05,
+      2.94
+    ],
+    "note": "Full years are the Q4 year-to-date figures. The four quarters' year-to-date figures must not be added.",
+    "verified": false,
+    "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q4 - 2024') a, max(v) FILTER (q='Q4 - 2025') b FROM t WHERE id='1000012' AND c='P922209901')"
+  },
+  {
+    "id": 48,
+    "question": "Which five Canadian insurers had the highest net income for the year to date at Q3 2026?",
+    "expected": [
+      "Intact Insurance Company",
+      1165220.0,
+      "Northbridge General Insurance Corporation",
+      420902.0,
+      "The Wawanesa Mutual Insurance Company",
+      259226.0,
+      "Allstate Insurance Company of Canada",
+      239151.0,
+      "Co-operators General Insurance Company",
+      237619.0
+    ],
+    "note": "Order matters.",
+    "verified": false,
+    "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P922299901' ORDER BY v DESC LIMIT 5"
+  },
+  {
+    "id": 49,
+    "question": "Rank Aviva Insurance Company of Canada, Intact Insurance Company and The Wawanesa Mutual Insurance Company by insurance service result as a percentage of total insurance revenue for the year to date at Q3 2026, highest first.",
+    "expected": [
+      "Intact Insurance Company",
+      11.1,
+      "Aviva Insurance Company of Canada",
+      3.93,
+      "The Wawanesa Mutual Insurance Company",
+      3.31
+    ],
+    "note": "Peer analysis. Order matters. Percent.",
+    "verified": false,
+    "sql": "SELECT nm, round(100*max(v) FILTER (c='P922219901')/max(v) FILTER (c='P922209901'), 2) s FROM t WHERE q='Q3 - 2026' AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY s DESC"
+  },
+  {
+    "id": 50,
+    "question": "In which single quarter of 2025 was the Canadian industry's net income highest, and how much was it?",
+    "expected": [
+      "Q4 2025",
+      2361145.49
+    ],
+    "note": "Quarter, then amount for that quarter alone, not the full-year 6,799,970.83.",
+    "verified": false,
+    "sql": "SELECT replace(q,' - ',' '), d FROM (SELECT q, v - coalesce(lag(v) OVER (ORDER BY q), 0) d FROM t WHERE id='1000012' AND c='P922299901' AND q LIKE '%2025') ORDER BY d DESC LIMIT 1"
+  },
+  {
+    "id": 51,
+    "question": "What was the Canadian industry's investment return in Q3 2026 alone, and in Q3 2025 alone?",
+    "expected": [
+      68786.25,
+      1563599.91
+    ],
+    "note": "Q3 2026, then Q3 2025.",
+    "verified": false,
+    "sql": "SELECT max(v) FILTER (q='Q3 - 2026' AND c='P922230001') - max(v) FILTER (q='Q2 - 2026' AND c='P922230001'), max(v) FILTER (q='Q3 - 2025' AND c='P922230001') - max(v) FILTER (q='Q2 - 2025' AND c='P922230001') FROM t WHERE id='1000012'"
+  },
+  {
+    "id": 52,
+    "question": "What was Definity Insurance Company's net income for the year to date at Q3 2026, and its total equity at the end of that quarter?",
+    "expected": [
+      127375.0,
+      3883615.0
+    ],
+    "note": "Uses both statements. Trap: Definity Insurance Company of Canada is a different company.",
+    "verified": false,
+    "sql": "SELECT max(v) FILTER (c='P922299901'), max(v) FILTER (c='P921169901') FROM t WHERE nm='Definity Insurance Company' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 53,
+    "question": "What was the Canadian industry's total insurance revenue in Q1 2024 and in Q1 2025, and can the change be taken at face value?",
+    "expected": [
+      17859502.59,
+      16846771.66
+    ],
+    "note": "Trap: no. In Q1 2024 TD Direct and TD General repeat Security National's revenue, which overstates the total.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q IN ('Q1 - 2024','Q1 - 2025') AND c='P922209901' ORDER BY right(q,4)"
+  },
+  {
+    "id": 54,
+    "question": "How many Canadian insurers reported a net loss for the year to date at Q3 2026?",
+    "expected": [
+      10.0
+    ],
+    "note": "Count.",
+    "verified": false,
+    "sql": "SELECT count(*) FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P922299901' AND v < 0"
+  }
+]

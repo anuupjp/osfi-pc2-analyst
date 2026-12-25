@@ -3,24 +3,34 @@ import json
 import re
 import threading
 from dataclasses import dataclass, field
+from datetime import date
 
 import duckdb
 
 from .config import DB_PATH, QUERY_TIMEOUT_S, ROW_CAP
 
 TABLES = {"company_investments", "industry_totals", "line_items",
-          "company_balance_sheet", "industry_balance_sheet", "balance_sheet_lines"}
+          "company_balance_sheet", "industry_balance_sheet", "balance_sheet_lines",
+          "company_income_statement", "industry_income_statement", "income_statement_lines"}
+BALANCE = {"company_balance_sheet", "industry_balance_sheet"}
+INCOME = {"company_income_statement", "industry_income_statement"}
 TABLE_FUNCTIONS = {"unnest", "range", "generate_series"}
 
 SUM_WARNING = ("This query adds up company figures. On page 40.08 the Canadian companies add up to more than OSFI's "
                "own Canadian total in every quarter, probably because parents and subsidiaries both report the same assets. "
                "Use industry_totals for industry figures.")
 
-BALANCE_SUM_WARNING = ("This query adds up company balance sheets. Use industry_balance_sheet for industry figures. OSFI's total there is the sum "
-                       "of the companies, so a subsidiary can be counted both on its own and inside its parent.")
+STATEMENT_SUM_WARNING = ("This query adds up company statements. Use industry_balance_sheet or industry_income_statement for industry figures. "
+                         "OSFI's total there is the sum of the companies, so a subsidiary can be counted both on its own and inside its parent.")
 Q1_2024_WARNING = ("Q1 2024 balance sheets have filing errors. TD Direct Insurance Inc. repeats Security National Insurance Company's figures, which "
                    "overstates OSFI's Canadian total by nearly all of TD Direct's reported amount. Primmum Insurance Company's assets don't equal its "
                    "liabilities and equity.")
+
+INCOME_2024_WARNING = ("The Q1 2024 income statements have filing errors, which overstate OSFI's Canadian total. TD Direct Insurance Inc. repeats Security "
+                       "National Insurance Company's figures, and TD General Insurance Company repeats its revenue and insurance expenses. "
+                       "Q2 2024 on its own is misstated the other way, because Q1 is subtracted. Year-to-date figures from Q2 2024 on are not affected.")
+YTD_WARNING = ("Year-to-date figures already include the earlier quarters of that year, so never add them across quarters. "
+               "Add quarter_only_thousands instead, or use the Q4 year-to-date figure for a full year.")
 
 
 class QueryError(Exception):
@@ -87,11 +97,18 @@ def _warning(nodes, rows):
     """Known problems with the data that this query touches."""
     tables, out = _tables(nodes), []
     if _sums_companies(nodes):
-        out.append(SUM_WARNING if "company_investments" in tables else BALANCE_SUM_WARNING)
-    if tables & {"company_balance_sheet", "industry_balance_sheet"}:
-        consts = {str(n["literal"].get("text")).lower() for n in nodes if isinstance(n.get("literal"), dict)}
-        if consts & {"q1 2024", "2024-03-31"} or any(str(v) in ("Q1 2024", "2024-03-31") for row in rows for v in row):
-            out.append(Q1_2024_WARNING)
+        out.append(SUM_WARNING if "company_investments" in tables else STATEMENT_SUM_WARNING)
+    seen = {str(n["literal"].get("text")).lower() for n in nodes if isinstance(n.get("literal"), dict)}
+    seen |= {str(v).lower() for row in rows for v in row if isinstance(v, (str, date))}
+    if tables & BALANCE and seen & {"q1 2024", "2024-03-31"}:
+        out.append(Q1_2024_WARNING)
+    if tables & INCOME:
+        if seen & {"q1 2024", "2024-03-31", "q2 2024", "2024-06-30"}:
+            out.append(INCOME_2024_WARNING)
+        cols = {n["column_names"][-1].lower() for n in nodes if n.get("column_names")}
+        funcs = {str(n.get("function_name", "")).lower() for n in nodes}
+        if "year_to_date_thousands" in cols and funcs & {"sum", "avg"} and sum(bool(re.fullmatch(r"q[1-4] 20\d\d", s)) for s in seen) != 1:
+            out.append(YTD_WARNING)
     return " ".join(out) or None
 
 
@@ -100,7 +117,7 @@ def _sums_companies(nodes):
     funcs = {str(n.get("function_name", "")).lower() for n in nodes}
     cols = {n["column_names"][-1].lower() for n in nodes if n.get("column_names")}
     consts = {str(n["literal"].get("text")).lower() for n in nodes if isinstance(n.get("literal"), dict)}
-    if not tables & {"company_investments", "company_balance_sheet"} or not funcs & {"sum", "avg"}:
+    if not tables & {"company_investments", "company_balance_sheet", "company_income_statement"} or not funcs & {"sum", "avg"}:
         return False
     return not cols & {"company_name", "company_id"} and not ("foreign" in consts and "canadian" not in consts)
 

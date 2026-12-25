@@ -166,3 +166,64 @@ def describe_balance(code: str, osfi_label: str) -> dict:
         raise ValueError(f"Unknown balance sheet line: {code} ({osfi_label})")
     section, line, level = BALANCE_ROWS[row]
     return dict(code=code, section=section, line=line, level=level, osfi_label=osfi_label)
+
+
+# ---- Income statement: page 92.22, plus two totals from page 92.42
+# OSFI reports it for the year to date. The loader also works out each quarter alone. Column 01 is the current period, as above.
+INCOME = "P9222"
+
+# page and row: (section, line, level, sign). The sign is how the line enters the total it belongs to. A memo line enters none.
+INCOME_ROWS = {
+    "P9222010": ("Insurance", "Insurance revenue, premium allocation approach (PAA) contracts", "component", 1),
+    "P9222020": ("Insurance", "Insurance revenue, general measurement method (GMM) contracts", "component", 1),
+    "P9222099": ("Insurance", "Total insurance revenue", "subtotal", 1),
+    "P9222110": ("Insurance", "Insurance service expenses", "component", -1),
+    "P9222120": ("Insurance", "Net expenses from reinsurance contracts held", "component", 1),
+    "P9222199": ("Insurance", "Insurance service result", "subtotal", 1),
+    "P9222220": ("Investment", "Interest revenue on financial assets", "component", 1),
+    "P9222230": ("Investment", "Net investment income other than interest revenue", "component", 1),
+    "P9222250": ("Investment", "Provision for credit losses", "component", -1),
+    "P9222300": ("Investment", "Investment return", "subtotal", 1),
+    "P9222310": ("Investment", "Net finance income (expenses) from insurance contracts", "component", 1),
+    "P9222315": ("Investment", "Net finance income (expenses) from segregated funds", "component", 1),
+    "P9222320": ("Investment", "Net finance income (expenses) from reinsurance contracts held", "component", 1),
+    "P9222399": ("Investment", "Net investment result", "subtotal", 1),
+    "P9222410": ("Other", "Other income", "component", 1),
+    "P9222415": ("Other", "Share of net income (loss) of equity accounted investees", "component", 1),
+    "P9222420": ("Other", "General and operating expenses", "component", -1),
+    "P9222430": ("Other", "Other income and expenses", "subtotal", 1),
+    "P9222440": ("Profit", "Profit (loss) before taxes", "subtotal", 1),
+    "P9222450": ("Profit", "Current taxes", "component", 1),
+    "P9222460": ("Profit", "Deferred taxes", "component", 1),
+    "P9222499": ("Profit", "Total income taxes", "subtotal", -1),
+    "P9222510": ("Profit", "Profit (loss) after taxes", "subtotal", 1),
+    "P9222520": ("Profit", "Discontinued operations, net of taxes", "component", 1),
+    "P9222630": ("Profit", "Net income attributable to residual interest policyholders", "memo", 0),
+    "P9222650": ("Profit", "Net income attributable to equity holders", "memo", 0),
+    "P9222999": ("Profit", "Net income (loss)", "total", 1),
+    "P924221": ("Comprehensive income", "Total other comprehensive income (loss)", "component", 1),
+    "P924239": ("Comprehensive income", "Total comprehensive income (loss)", "total", 1),
+}
+
+INCOME_ROLLUPS = {
+    "P9222099": ["P9222010", "P9222020"],
+    "P9222199": ["P9222099", "P9222110", "P9222120"],
+    "P9222300": ["P9222220", "P9222230", "P9222250"],
+    "P9222399": ["P9222300", "P9222310", "P9222315", "P9222320"],
+    "P9222430": ["P9222410", "P9222415", "P9222420"],
+    "P9222440": ["P9222199", "P9222399", "P9222430"],
+    "P9222499": ["P9222450", "P9222460"],
+    "P9222510": ["P9222440", "P9222499"],
+    "P9222999": ["P9222510", "P9222520"],
+    "P924239": ["P9222999", "P924221"],
+}
+
+
+def describe_income(code: str, osfi_label: str) -> dict:
+    """Turn an income statement code into its meaning. Raises on a code we don't know."""
+    row, col = code[:-2], code[-2:]
+    if row not in INCOME_ROWS or col != CURRENT:
+        raise ValueError(f"Unknown income statement line: {code} ({osfi_label})")
+    section, line, level, sign = INCOME_ROWS[row]
+    effect = {1: "added", -1: "subtracted", 0: "not in any total"}[sign]
+    return dict(code=code, section=section, line=line, level=level, effect=effect, osfi_label=osfi_label)

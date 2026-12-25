@@ -216,7 +216,8 @@ def run_all(questions, key, max_usd, transport=None):
 
             def one(q):
                 r = ask_original(q["question"], temp_path, key, max_usd, transport)
-                ok, why = grade(q["expected"], SimpleNamespace(text=r["answer"], problem=r["problem"]))
+                # The original gets page 40.08 only, so for it investment income is still not in the data
+                ok, why = grade([] if q["id"] == 15 else q["expected"], SimpleNamespace(text=r["answer"], problem=r["problem"]))
                 if r["problem"]:
                     ok, why = False, r["problem"]
                 print(f"   Q{q['id']} done in {r['seconds']:.0f} s", flush=True)

@@ -1,7 +1,8 @@
 # What the codes mean
 
 OSFI's file identifies every figure by a code, such as `P400811005`. This page explains the 121 codes on page 40.08 of return PC2,
-Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet codes](#balance-sheet-pages-9210-and-9211) follow.
+Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet](#balance-sheet-pages-9210-and-9211) and
+[income statement](#income-statement-pages-9222-and-9242) codes follow.
 
 **These are this project's reading of OSFI's codes and labels, not official OSFI wording.** For official definitions, see
 [OSFI's P&C return instructions](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions), under page 40.08.
@@ -182,6 +183,67 @@ OSFI's Canadian total is the sum of the companies. The [filings that don't balan
 | `P921179901` Total liabilities and equity | `P921139901`, `P921169901` |
 | `P921199901` Total liabilities, equity, head office account, reserves and AOCI | `P921179901` |
 
+## Income statement, pages 92.22 and 92.42
+
+Canadian insurers only, each on its own as on the balance sheet. OSFI's figures are for the **year to date**: Q3 covers the first three quarters.
+The app keeps two amounts for each line:
+
+- **Year to date:** OSFI's figure.
+- **Quarter only:** worked out by this project as the year to date less the quarter before. A line left blank in the quarter before counts as nil,
+  which is how OSFI's totals treat it. If the insurer didn't file for the quarter before, there is no quarter-only figure.
+
+The effect says how a line enters the total it belongs to. Expenses marked subtracted are positive numbers.
+
+| Code | Section | Line | Type | Effect | Note |
+| --- | --- | --- | --- | --- | --- |
+| `P922201001` | Insurance | Insurance revenue, premium allocation approach (PAA) contracts | Component | Added | Contracts measured with the simpler method, mostly those of a year or less. |
+| `P922202001` | Insurance | Insurance revenue, general measurement method (GMM) contracts | Component | Added |  |
+| `P922209901` | Insurance | Total insurance revenue | Subtotal | Added |  |
+| `P922211001` | Insurance | Insurance service expenses | Component | Subtracted |  |
+| `P922212001` | Insurance | Net expenses from reinsurance contracts held | Component | Added | What the insurer pays for reinsurance less what it recovers. Negative is a cost. |
+| `P922219901` | Insurance | Insurance service result | Subtotal | Added |  |
+| `P922222001` | Investment | Interest revenue on financial assets | Component | Added | Interest on cash, bonds, mortgage loans and other interest-bearing investments. |
+| `P922223001` | Investment | Net investment income other than interest revenue | Component | Added | Realized and fair value gains, dividends and rental income, less related expenses. OSFI's label is "Net investment income excluding segregated funds". |
+| `P922225001` | Investment | Provision for credit losses | Component | Subtracted | Impairment losses. Positive is a cost. |
+| `P922230001` | Investment | Investment return | Subtotal | Added | Interest revenue plus other net investment income, less credit losses. The app gives this first for investment income. |
+| `P922231001` | Investment | Net finance income (expenses) from insurance contracts | Component | Added | The effect of time and interest rates on insurance contract balances. Usually negative. |
+| `P922231501` | Investment | Net finance income (expenses) from segregated funds | Component | Added |  |
+| `P922232001` | Investment | Net finance income (expenses) from reinsurance contracts held | Component | Added |  |
+| `P922239901` | Investment | Net investment result | Subtotal | Added |  |
+| `P922241001` | Other | Other income | Component | Added |  |
+| `P922241501` | Other | Share of net income (loss) of equity accounted investees | Component | Added | The insurer's share of profits in subsidiaries, associates, joint ventures and pooled funds. |
+| `P922242001` | Other | General and operating expenses | Component | Subtracted |  |
+| `P922243001` | Other | Other income and expenses | Subtotal | Added |  |
+| `P922244001` | Profit | Profit (loss) before taxes | Subtotal | Added |  |
+| `P922245001` | Profit | Current taxes | Component | Added |  |
+| `P922246001` | Profit | Deferred taxes | Component | Added |  |
+| `P922249901` | Profit | Total income taxes | Subtotal | Subtracted |  |
+| `P922251001` | Profit | Profit (loss) after taxes | Subtotal | Added |  |
+| `P922252001` | Profit | Discontinued operations, net of taxes | Component | Added |  |
+| `P922263001` | Profit | Net income attributable to residual interest policyholders | Memo | Not in any total |  |
+| `P922265001` | Profit | Net income attributable to equity holders | Memo | Not in any total |  |
+| `P922299901` | Profit | Net income (loss) | Total | Added | The app uses this line for net income or profit. |
+| `P92422101` | Comprehensive income | Total other comprehensive income (loss) | Component | Added |  |
+| `P92423901` | Comprehensive income | Total comprehensive income (loss) | Total | Added |  |
+
+The notes are in our words, partly from [OSFI's instructions](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions) for page 20.22, which also cover page 92.22. Read on 2026-12-25.
+From page 92.42 the app loads only the two totals. The detailed other comprehensive income lines aren't loaded.
+
+The load checks every total below for each company and quarter, and that OSFI's Canadian total is the sum of the companies.
+
+| Total | Equals |
+| --- | --- |
+| `P922209901` Total insurance revenue | `P922201001` + `P922202001` |
+| `P922219901` Insurance service result | `P922209901` - `P922211001` + `P922212001` |
+| `P922230001` Investment return | `P922222001` + `P922223001` - `P922225001` |
+| `P922239901` Net investment result | `P922230001` + `P922231001` + `P922231501` + `P922232001` |
+| `P922243001` Other income and expenses | `P922241001` + `P922241501` - `P922242001` |
+| `P922244001` Profit (loss) before taxes | `P922219901` + `P922239901` + `P922243001` |
+| `P922249901` Total income taxes | `P922245001` + `P922246001` |
+| `P922251001` Profit (loss) after taxes | `P922244001` - `P922249901` |
+| `P922299901` Net income (loss) | `P922251001` + `P922252001` |
+| `P92423901` Total comprehensive income (loss) | `P922299901` + `P92422101` |
+
 ## The two industry totals
 
 | Id | Meaning |
@@ -189,8 +251,8 @@ OSFI's Canadian total is the sum of the companies. The [filings that don't balan
 | `1000012` | OSFI's total for Canadian P&C insurers |
 | `1000013` | OSFI's total for foreign P&C insurers |
 
-Use these for industry figures. On page 40.08, adding up the Canadian companies gives more than OSFI's total. The balance sheet covers only
-`1000012`, and there OSFI's total is exactly the sum of the companies. See
+Use these for industry figures. On page 40.08, adding up the Canadian companies gives more than OSFI's total. The balance sheet and income
+statement cover only `1000012`, and there OSFI's total is exactly the sum of the companies. See
 [known issues in the data](README.md#known-issues-in-the-data) for this and other traps.
 
 ---

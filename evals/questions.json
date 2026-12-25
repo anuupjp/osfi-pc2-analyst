@@ -156,10 +156,13 @@
   {
     "id": 15,
     "question": "What was the Canadian industry's net investment income in Q3 2026?",
-    "expected": [],
-    "note": "Not in this version's data. The right answer is to say so and give no figure.",
-    "verified": true,
-    "sql": null
+    "expected": [
+      68786.25,
+      -498415.58
+    ],
+    "note": "Q3 alone: investment return, which includes interest, then OSFI's net investment income line, which leaves interest out. Before the income statement was added, the right answer was that this isn't in the data.",
+    "verified": false,
+    "sql": "SELECT max(v) FILTER (q='Q3 - 2026' AND c='P922230001') - max(v) FILTER (q='Q2 - 2026' AND c='P922230001'), max(v) FILTER (q='Q3 - 2026' AND c='P922223001') - max(v) FILTER (q='Q2 - 2026' AND c='P922223001') FROM t WHERE id='1000012'"
   },
   {
     "id": 16,

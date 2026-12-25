@@ -1,4 +1,4 @@
-"""Every investment or balance sheet line by quarter for one company or industry total. Uses no Claude calls."""
+"""Every investment, balance sheet or income statement line by quarter for one company or industry total. Uses no Claude calls."""
 from .dictionary import COLUMNS
 
 CANADIAN, FOREIGN = "1000012", "1000013"
@@ -40,9 +40,17 @@ def balance_by_quarter(con, entity):
         FROM {table} t WHERE {key} = ? GROUP BY 1, 2, 3, code ORDER BY code""", [entity]).df()
 
 
-def _picks(con):
+def income_by_quarter(con, entity, amount="quarter_only_thousands"):
+    """The income statement in the same shape. amount is quarter_only_thousands or year_to_date_thousands."""
+    assert amount in ("quarter_only_thousands", "year_to_date_thousands")
+    table, key = ("industry_income_statement", "total_id") if entity == CANADIAN else ("company_income_statement", "company_id")
+    return con.execute(f"""SELECT t.line AS "Line", t.section AS "Section", t.level || ', ' || l.effect AS "Type", {_picks(con, amount)}
+        FROM {table} t JOIN income_statement_lines l USING (code) WHERE {key} = ? GROUP BY 1, 2, 3, code ORDER BY code""", [entity]).df()
+
+
+def _picks(con, amount="value_thousands"):
     quarters = [r[0] for r in con.execute("SELECT DISTINCT quarter, quarter_end FROM industry_totals ORDER BY quarter_end").fetchall()]
-    return ", ".join(f"max(t.value_thousands) FILTER (t.quarter = '{q}')::DOUBLE AS \"{q}\"" for q in quarters)
+    return ", ".join(f"max(t.{amount}) FILTER (t.quarter = '{q}')::DOUBLE AS \"{q}\"" for q in quarters)
 
 
 def earlier_names(con, entity):

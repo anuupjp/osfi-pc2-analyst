@@ -14,8 +14,8 @@ from pathlib import Path
 import duckdb
 
 from .config import DB_PATH
-from .dictionary import (ASSETS, BALANCE_ROLLUPS, CURRENT, KNOWN_BREAKS, LIABILITIES, PAGE, ROLLUPS, UNBALANCED, describe,
-                         describe_balance)
+from .dictionary import (ASSETS, BALANCE_ROLLUPS, CURRENT, INCOME, INCOME_ROLLUPS, INCOME_ROWS, KNOWN_BREAKS, LIABILITIES, PAGE, ROLLUPS,
+                         UNBALANCED, describe, describe_balance, describe_income)
 
 # Source column position -> short name. The French columns are dropped.
 HEADER_STARTS = ["Fiscal Year", "Fiscal Quarter", "Trimestre", "Id", "Total P&C Companies", "Total Soci",
@@ -132,10 +132,11 @@ def _build(con, csv_path: Path, expected_rows, check_figures, expected_quarters)
     need(not cross, f"{len(cross)} rows where the columns do not add to the balance sheet value, first: {cross[:3]}")
 
     lines = _build_balance_sheet(con, one)
+    income = _build_income_statement(con, one)
 
     con.execute("CREATE TABLE load_info AS SELECT ? AS source_file, ? AS source_bytes, ? AS source_rows, ? AS kept_rows, now()::TIMESTAMP AS loaded_at",
                 [csv_path.name, csv_path.stat().st_size, n, kept])
-    return n, kept, lines
+    return n, kept, lines, income
 
 
 def _build_balance_sheet(con, one):
@@ -180,6 +181,53 @@ def _build_balance_sheet(con, one):
     return kept
 
 
+def _build_income_statement(con, one):
+    """Page 92.22 and two totals from page 92.42, Canadian insurers only. Returns the number of rows kept.
+
+    OSFI's figures are for the year to date. quarter_only is this quarter's figure less the one before it in the same year. A line left blank
+    in a quarter the company did file counts as nil, which is how OSFI's own totals treat it. With no filing to subtract, it is NULL.
+    """
+    extra = [f"{r}{CURRENT}" for r in INCOME_ROWS if not r.startswith(INCOME)]
+    con.execute(f"""CREATE TEMP TABLE inc AS SELECT * FROM pc2 WHERE ((starts_with(code, '{INCOME}') AND right(code, 2) = '{CURRENT}')
+        OR code IN ({",".join(f"'{c}'" for c in extra)})) AND starts_with(industry_group, 'Canadian')""")
+    codes = con.execute("""SELECT code, arg_max(osfi_label, (quarter_end, osfi_label)) FROM inc JOIN quarters USING (quarter)
+        GROUP BY code ORDER BY code""").fetchall()
+    need(codes, "No income statement rows found")
+    con.execute("CREATE TABLE income_statement_lines (code VARCHAR PRIMARY KEY, section VARCHAR, line VARCHAR, level VARCHAR, effect VARCHAR, osfi_label VARCHAR)")
+    for code, label in codes:
+        try:
+            con.execute("INSERT INTO income_statement_lines VALUES (?,?,?,?,?,?)", list(describe_income(code, label).values()))
+        except ValueError as e:
+            raise LoadError(str(e)) from e
+    con.execute("""CREATE TEMP TABLE flows AS SELECT i.*, d.quarter_end, i.value::DECIMAL(24,4) AS ytd,
+        CASE WHEN month(d.quarter_end) = 3 THEN ytd WHEN f.id IS NOT NULL THEN ytd - coalesce(b.value::DECIMAL(24,4), 0) END AS alone
+        FROM inc i JOIN quarters d USING (quarter)
+        LEFT JOIN quarters pd ON pd.quarter_end = last_day(d.quarter_end - INTERVAL 3 MONTH) AND month(d.quarter_end) <> 3
+        LEFT JOIN (SELECT DISTINCT quarter, id FROM inc) f ON f.quarter = pd.quarter AND f.id = i.id
+        LEFT JOIN inc b ON b.quarter = pd.quarter AND b.id = i.id AND b.code = i.code""")
+    common = """replace(p.quarter, ' - ', ' ') AS quarter, p.quarter_end, {}, split_part(p.industry_group, ' ', 1) AS company_group,
+        l.code, l.section, l.line, l.level, p.ytd AS year_to_date_thousands, p.alone AS quarter_only_thousands
+        FROM flows p JOIN income_statement_lines l USING (code) JOIN names n USING (id)"""
+    con.execute("CREATE TABLE company_income_statement AS SELECT " + common.format(
+        "id AS company_id, n.latest AS company_name, p.name AS reported_name") + " WHERE id NOT IN ('1000012', '1000013') ORDER BY ALL")
+    con.execute("CREATE TABLE industry_income_statement AS SELECT " + common.format(
+        "id AS total_id, p.name AS total_name") + " WHERE id = '1000012' ORDER BY ALL")
+    kept = one("SELECT (SELECT count(*) FROM company_income_statement) + (SELECT count(*) FROM industry_income_statement)")
+    need(kept == one("SELECT count(*) FROM inc"), "Income statement rows were lost or repeated")
+
+    con.execute("CREATE TEMP VIEW i AS SELECT quarter, id, left(code, length(code) - 2) r, ytd v FROM flows")
+    off = []
+    for parent, kids in INCOME_ROLLUPS.items():
+        parts = " + ".join(f"{INCOME_ROWS[k][3]} * coalesce(sum(v) FILTER (r = '{k}'), 0)" for k in kids)
+        off += con.execute(f"""SELECT quarter, id, '{parent}', sum(v) FILTER (r = '{parent}') AS reported, {parts} AS parts
+            FROM i GROUP BY quarter, id HAVING abs(coalesce(reported, 0) - parts) > 2""").fetchall()
+    need(not off, f"{len(off)} income statement totals do not equal their parts, first: {off[:3]}")
+    off = con.execute("""SELECT quarter, r FROM i GROUP BY quarter, r
+        HAVING abs(coalesce(sum(v) FILTER (id <> '1000012'), 0) - coalesce(sum(v) FILTER (id = '1000012'), 0)) > 1""").fetchall()
+    need(not off, f"OSFI's Canadian income statement total is not the sum of the companies, first: {off[:3]}")
+    return kept
+
+
 def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, check_figures=CHECK_FIGURES,
          expected_quarters=EXPECTED_QUARTERS):
     """Build the database. Returns a short status line; raises LoadError if any check fails."""
@@ -199,7 +247,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     try:
         con = duckdb.connect(str(tmp))
         try:
-            n, kept, lines = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
+            n, kept, lines, income = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
         finally:
             con.close()
         tmp.replace(db_path)
@@ -208,7 +256,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     finally:
         for p in leftovers:
             p.unlink(missing_ok=True)
-    return f"Loaded {n:,} rows, kept {kept:,} investment rows and {lines:,} balance sheet rows. All checks passed."
+    return f"Loaded {n:,} rows, kept {kept:,} investment, {lines:,} balance sheet and {income:,} income statement rows. All checks passed."
 
 
 def main():
