@@ -81,3 +81,88 @@ def describe(code: str, osfi_label: str) -> dict:
     return dict(code=code, row_no=row, col_no=col, asset_class=asset_class, detail=detail,
                 credit_grade=grade, level=level, measure=measure,
                 label=f"{line}, {measure_long}", osfi_label=osfi_label, label_note=note)
+
+
+# ---- Balance sheet, pages 92.10 (assets) and 92.11 (liabilities and equity)
+# A code is the page, the row and a two-digit column: P92101401 is page 92.10, row 14, column 01, the current period.
+# Column 03 repeats the previous year-end, often restated. It is left out, so a quarter has one figure per line.
+ASSETS, LIABILITIES = "P9210", "P9211"
+CURRENT = "01"
+
+# page and row: (section, line, level). Levels mean the same as on page 40.08.
+BALANCE_ROWS = {
+    "P921001": ("Assets", "Cash and cash equivalents", "component"),
+    "P921011": ("Assets", "Accrued investment income", "component"),
+    "P921014": ("Assets", "Investments", "component"),
+    "P921015": ("Assets", "Equity accounted investees", "component"),
+    "P921016": ("Assets", "Derivative assets", "component"),
+    "P921017": ("Assets", "Investment properties", "component"),
+    "P921018": ("Assets", "Asset for insurance acquisition cash flows", "component"),
+    "P921041": ("Assets", "Property and equipment", "component"),
+    "P921044": ("Assets", "Deferred tax assets", "component"),
+    "P921050": ("Assets", "Assets held for sale", "component"),
+    "P921052": ("Assets", "Current tax assets", "component"),
+    "P921054": ("Assets", "Goodwill", "component"),
+    "P921056": ("Assets", "Intangible assets", "component"),
+    "P921058": ("Assets", "Defined benefit pension plan surplus", "component"),
+    "P921062": ("Assets", "Insurance contract assets", "component"),
+    "P921064": ("Assets", "Reinsurance contract held assets", "component"),
+    "P921088": ("Assets", "Other assets", "component"),
+    "P921089": ("Assets", "Total assets", "total"),
+    "P9211030": ("Liabilities", "Provisions, accruals and other liabilities", "component"),
+    "P9211040": ("Liabilities", "Liabilities held for sale", "component"),
+    "P9211050": ("Liabilities", "Current tax liabilities", "component"),
+    "P9211060": ("Liabilities", "Encumbrances on real estate and mortgage loans", "component"),
+    "P9211070": ("Liabilities", "Derivative liabilities", "component"),
+    "P9211090": ("Liabilities", "Other debt", "component"),
+    "P9211100": ("Liabilities", "Deferred tax liabilities", "component"),
+    "P9211110": ("Liabilities", "Defined benefit pension plan deficit", "component"),
+    "P9211120": ("Liabilities", "Other employment benefits", "component"),
+    "P9211130": ("Liabilities", "Subordinated debt", "component"),
+    "P9211140": ("Liabilities", "Preferred shares classed as debt", "component"),
+    "P9211169": ("Liabilities", "Insurance contract liabilities", "component"),
+    "P9211189": ("Liabilities", "Reinsurance contract held liabilities", "component"),
+    "P9211299": ("Liabilities", "Liabilities before policyholders' liabilities", "subtotal"),
+    "P9211399": ("Liabilities", "Total liabilities", "total"),
+    "P9211410": ("Equity", "Policyholders' residual interest (non-stock)", "component"),
+    "P9211499": ("Equity", "Total policyholders' equity", "subtotal"),
+    "P9211510": ("Equity", "Common shares issued", "component"),
+    "P9211520": ("Equity", "Preferred shares issued", "component"),
+    "P9211530": ("Equity", "Contributed surplus", "component"),
+    "P9211550": ("Equity", "Retained earnings", "component"),
+    "P9211560": ("Equity", "Nuclear and other reserves", "component"),
+    "P9211570": ("Equity", "Accumulated other comprehensive income", "component"),
+    "P9211599": ("Equity", "Total shareholders' equity", "subtotal"),
+    "P9211699": ("Equity", "Total equity", "total"),
+    "P9211799": ("Liabilities and equity", "Total liabilities and equity", "total"),
+    "P9211999": ("Liabilities and equity", "Total liabilities, equity, head office account, reserves and AOCI", "total"),
+}
+
+
+def _parts(section):
+    return [r for r, (s, _, level) in BALANCE_ROWS.items() if s == section and level == "component"]
+
+
+BALANCE_ROLLUPS = {
+    "P921089": _parts("Assets"),
+    "P9211299": _parts("Liabilities"),
+    "P9211399": ["P9211299"],
+    "P9211499": ["P9211410"],
+    "P9211599": [r for r in _parts("Equity") if r != "P9211410"],
+    "P9211699": ["P9211499", "P9211599"],
+    "P9211799": ["P9211399", "P9211699"],
+    "P9211999": ["P9211799"],
+}
+
+# (quarter, id) where total assets don't equal total liabilities and equity as filed: Suecia Re and Arch in Q1 2023
+# (C$6 million and C$3 thousand), Primmum and Security National in Q1 2024, and so OSFI's total in both quarters.
+UNBALANCED = {("Q1 - 2023", i) for i in ("27916", "27831", "1000012")} | {("Q1 - 2024", i) for i in ("27839", "27968", "1000012")}
+
+
+def describe_balance(code: str, osfi_label: str) -> dict:
+    """Turn a balance sheet code into its meaning. Raises on a code we don't know."""
+    row, col = code[:-2], code[-2:]
+    if row not in BALANCE_ROWS or col != CURRENT:
+        raise ValueError(f"Unknown balance sheet line: {code} ({osfi_label})")
+    section, line, level = BALANCE_ROWS[row]
+    return dict(code=code, section=section, line=line, level=level, osfi_label=osfi_label)

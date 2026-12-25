@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from osfi_pc2.agent import ask
-from osfi_pc2.browse import by_quarter, choices, earlier_names, measures
+from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, earlier_names, measures
 from osfi_pc2.config import DB_PATH, DEFAULT_MODEL, PRICES, ROW_CAP
 from osfi_pc2.query import connect
 
@@ -16,15 +16,16 @@ NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "So
 
 st.set_page_config(page_title="OSFI PC2 Analyst (unofficial)", page_icon="📊", layout="wide")
 st.title("OSFI PC2 Analyst")
-st.caption("Unofficial. Public OSFI data: PC2 page 40.08, Summary of investments, Q1 2023 to Q3 2026. Not affiliated with OSFI.")
+st.caption("Unofficial. Public OSFI data from return PC2, Q1 2023 to Q3 2026: investments (page 40.08), and balance sheets "
+           "of Canadian insurers (pages 92.10 and 92.11). Not affiliated with OSFI.")
 
 
 def is_current():
-    """False for a missing database, or one built before the app covered every quarter."""
+    """False for a missing database, or one built before the app covered balance sheets."""
     if not DB_PATH.exists():
         return False
     with closing(connect()) as con:
-        return bool(con.execute("SELECT count(*) FROM information_schema.columns WHERE column_name = 'reported_name'").fetchone()[0])
+        return bool(con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'company_balance_sheet'").fetchone()[0])
 
 
 if not is_current():
@@ -45,28 +46,40 @@ with st.sidebar:
 ask_tab, table_tab = st.tabs(["Ask a question", "All quarters table"])
 
 with table_tab:
-    st.write("Every investment line for one company or the whole industry, by quarter. This doesn't use Claude, so it's free.")
+    st.write("Every line for one company or the whole industry, by quarter. This doesn't use Claude, so it's free.")
+    balance = st.radio("Table", ["Investments", "Balance sheet"], horizontal=True, key="source") == "Balance sheet"
     left, right = st.columns(2)
     # Opened and closed on each run, because an open connection would stop the data being reloaded
     with closing(connect()) as data:
-        names = choices(data)
-        entity = left.selectbox("Company or industry total", list(names), format_func=names.get, key="entity")
-        columns = measures(data, entity)
-        column = right.selectbox("Amount", list(columns), format_func=lambda c: columns[c].split(", columns")[0], key="column")
-        table = by_quarter(data, entity, column)
+        names = balance_choices(data) if balance else choices(data)
+        entity = left.selectbox("Company or industry total", list(names), format_func=names.get, key="balance_entity" if balance else "entity")
+        if balance:
+            table, file_name = balance_by_quarter(data, entity), f"pc2_balance_sheet_{entity}.csv"
+        else:
+            columns = measures(data, entity)
+            column = right.selectbox("Amount", list(columns), format_func=lambda c: columns[c].split(", columns")[0], key="column")
+            table, file_name = by_quarter(data, entity, column), f"pc2_investments_{entity}_column_{column}.csv"
         old = earlier_names(data, entity)
-    quarters = list(table.columns[2:])
+    quarters = [c for c in table.columns if c[0] == "Q"]
     st.caption("C$ thousands. None means nothing was reported, which isn't the same as zero. "
-               "Memo lines are already included in the lines above, so don't add them. "
-               "Federal government bonds may include those of other OECD countries.")
-    st.dataframe(table, hide_index=True, height="content", alt=f"Investments of {names[entity]} by line and quarter",
+               + ("Canadian insurers only. Each insurer is shown on its own, without consolidating its subsidiaries, so its investments "
+                  "can differ from the Investments table." if balance else
+                  "Memo lines are already included in the lines above, so don't add them. "
+                  "Federal government bonds may include those of other OECD countries."))
+    st.dataframe(table, hide_index=True, height="content", alt=f"{'Balance sheet' if balance else 'Investments'} of {names[entity]} by line and quarter",
                  column_config={"Line": st.column_config.TextColumn(pinned=True),
                                 **{q: st.column_config.NumberColumn(format="localized") for q in quarters}})
     st.download_button("Download as CSV", table.to_csv(index=False).encode("utf-8-sig"),
-                       f"pc2_investments_{entity}_column_{column}.csv", "text/csv", on_click="ignore")
+                       file_name, "text/csv", on_click="ignore")
     if old:
         st.info("Earlier quarters were reported under: " + ", ".join(old))
-    if entity == "1000012":
+    if balance and entity == "1000012":
+        st.info("OSFI's total is the sum of the companies, so a subsidiary can be counted both on its own and inside its parent. "
+                "TD and RBC insurers only appear from Q1 2024.")
+    if balance and entity in ("1000012", "27935", "27839", "27968"):
+        st.warning("Q1 2024 has filing errors. TD Direct repeats Security National's figures, which overstates OSFI's total, "
+                   "and Primmum's assets don't equal its liabilities and equity.")
+    if not balance and entity == "1000012":
         st.info("Two breaks to know about: TD and RBC insurers only appear from Q1 2024, and in Q4 2025 OSFI's total falls "
                 "while the companies' own figures rise. OSFI's file doesn't explain the second one.")
 

@@ -3,7 +3,9 @@
     python evals/compare_models.py                     Haiku 5.5 only
     python evals/compare_models.py --all               Haiku 5.5, Sonnet 5.6 and Opus 5.6
     python evals/compare_models.py --all --only 14     one question on all three
-    python evals/compare_models.py --new               the new questions, which the app wasn't adjusted on
+    python evals/compare_models.py --new               the ten later investment questions
+    python evals/compare_models.py --balance           the ten balance sheet questions
+    python evals/compare_models.py --everything        all three lists, one after the other
 
 Uses ANTHROPIC_API_KEY if it is set, otherwise asks for a key. Calls are billed to that account.
 """
@@ -31,8 +33,12 @@ def main():
     ap.add_argument("--all", action="store_true", help="compare all three models")
     ap.add_argument("--only", type=int, nargs="+", metavar="N", help="run only these question numbers")
     ap.add_argument("--new", action="store_true", help="use new_questions.json")
+    ap.add_argument("--balance", action="store_true", help="use balance_questions.json")
+    ap.add_argument("--everything", action="store_true", help="use all three lists")
     a = ap.parse_args()
-    questions = json.loads((HERE / ("new_questions.json" if a.new else "questions.json")).read_text("utf-8"))
+    lists = ["questions", "new_questions", "balance_questions"]
+    picked = lists if a.everything else [n for n, on in zip(lists[1:], (a.new, a.balance)) if on] or lists[:1]
+    questions = [q for n in picked for q in json.loads((HERE / f"{n}.json").read_text("utf-8"))]
     if a.only:
         questions = [q for q in questions if q["id"] in a.only]
         if len(questions) != len(set(a.only)):

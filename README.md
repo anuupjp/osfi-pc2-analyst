@@ -25,7 +25,11 @@ mistakes in its side remarks. [See the full comparison and its limits](#compared
 
 ## What it covers
 
-One page of one return, PC2 page 40.08 (Summary of investments), for all 15 quarters from Q1 2023 to Q3 2026.
+Two parts of return PC2, for all 15 quarters from Q1 2023 to Q3 2026:
+
+- **Investments:** page 40.08 (Summary of investments), for Canadian and foreign insurers.
+- **Balance sheet:** pages 92.10 and 92.11 (assets, liabilities and equity), for Canadian insurers only.
+
 A second tab shows every line by quarter for any company or the whole industry, without using Claude.
 Not affiliated with or endorsed by OSFI.
 
@@ -59,7 +63,7 @@ Haiku 5.5 is the default model to keep the cost low.
 
 ## What the codes mean
 
-[DEFINITIONS.md](DEFINITIONS.md) explains every row and column of page 40.08 in plain English. It is this project's reading, not official OSFI wording.
+[DEFINITIONS.md](DEFINITIONS.md) explains every line the app uses in plain English. It is this project's reading, not official OSFI wording.
 
 ## Known issues in the data
 
@@ -70,6 +74,14 @@ Haiku 5.5 is the default model to keep the cost low.
 - Six TD and RBC insurers have data only from Q1 2024, which lifts the industry total that quarter.
 - Quarters are fiscal quarters. Quarter-end dates in the app assume a December year-end, but federal insurers may also choose October 31,
   and those six probably do.
+- Balance sheets cover Canadian insurers only. One foreign insurer files these pages, and OSFI's foreign total there doesn't balance, so the app
+  leaves foreign figures out.
+- Balance sheets show each insurer on its own, without consolidating subsidiaries. The investments line can be far from the page 40.08 total: in
+  Q3 2026 it differs by more than 1% for 6 of 56 insurers. For Definity Insurance Company it is C$60 thousand, against C$8.68 billion.
+- On the balance sheet, OSFI's Canadian total is exactly the sum of the companies, so a subsidiary can be counted both on its own and inside its parent.
+- In Q1 2024, TD Direct Insurance's balance sheet repeats Security National's, which adds about C$6.0 billion to OSFI's total assets. Primmum's
+  assets are C$1.2 billion less than its liabilities and equity, and Security National's are C$72 million more. The app warns about that quarter.
+- In Q1 2023, Suecia Re's balance sheet is out by C$6 million and Arch Insurance Canada's by C$3 thousand.
 - Four companies changed name. The app uses the latest name and keeps the one reported each quarter.
 - In Q1 2024 one foreign insurer's corporate private bonds are split by accounting category on the wrong row. Its balance sheet values are fine.
 - Some investment grade federal bond codes carry a "Below Investment Grade" label. The app uses the code and keeps OSFI's label beside it.
@@ -87,9 +99,11 @@ Haiku 5.5 is the default model to keep the cost low.
 ```
 
 The first needs no API key. The second is billed, and runs only after every answer in `evals/questions.json` is marked verified.
-Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6.
+Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to run all three lists of questions.
 
 ## Results
+
+**Balance sheets.** Added on 2026-12-25 and not yet tested with Claude. The scores below are from before that.
 
 **Current version.** After changes that added a note on federal bonds and aimed to reduce wrong side remarks, all 34 questions were run again once
 on 2026-12-24 with Haiku 5.5: 34 of 34 correct, US$0.061 in total, 5.7 seconds on average. Every answer was read by hand. The three wrong side remarks

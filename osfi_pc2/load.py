@@ -14,7 +14,8 @@ from pathlib import Path
 import duckdb
 
 from .config import DB_PATH
-from .dictionary import KNOWN_BREAKS, PAGE, ROLLUPS, describe
+from .dictionary import (ASSETS, BALANCE_ROLLUPS, CURRENT, KNOWN_BREAKS, LIABILITIES, PAGE, ROLLUPS, UNBALANCED, describe,
+                         describe_balance)
 
 # Source column position -> short name. The French columns are dropped.
 HEADER_STARTS = ["Fiscal Year", "Fiscal Quarter", "Trimestre", "Id", "Total P&C Companies", "Total Soci",
@@ -130,9 +131,53 @@ def _build(con, csv_path: Path, expected_rows, check_figures, expected_quarters)
     need(not breaks, f"{len(breaks)} subtotals do not equal their parts, first: {breaks[:3]}")
     need(not cross, f"{len(cross)} rows where the columns do not add to the balance sheet value, first: {cross[:3]}")
 
+    lines = _build_balance_sheet(con, one)
+
     con.execute("CREATE TABLE load_info AS SELECT ? AS source_file, ? AS source_bytes, ? AS source_rows, ? AS kept_rows, now()::TIMESTAMP AS loaded_at",
                 [csv_path.name, csv_path.stat().st_size, n, kept])
-    return n, kept
+    return n, kept, lines
+
+
+def _build_balance_sheet(con, one):
+    """Pages 92.10 and 92.11, Canadian insurers only. Returns the number of rows kept.
+
+    One foreign company files these pages, and its figures and OSFI's foreign total don't balance, so foreign rows are left out.
+    """
+    con.execute("""CREATE TEMP TABLE bs AS SELECT * FROM pc2 WHERE left(code, 5) IN (?, ?) AND right(code, 2) = ?
+        AND starts_with(industry_group, 'Canadian')""", [ASSETS, LIABILITIES, CURRENT])
+    codes = con.execute("""SELECT code, arg_max(osfi_label, (quarter_end, osfi_label)), count(DISTINCT osfi_label)
+        FROM bs JOIN quarters USING (quarter) GROUP BY code ORDER BY code""").fetchall()
+    need(codes, "No balance sheet rows found")
+    con.execute("CREATE TABLE balance_sheet_lines (code VARCHAR PRIMARY KEY, section VARCHAR, line VARCHAR, level VARCHAR, osfi_label VARCHAR)")
+    for code, label, k in codes:
+        need(k == 1, f"{code} has {k} different labels")
+        try:
+            con.execute("INSERT INTO balance_sheet_lines VALUES (?,?,?,?,?)", list(describe_balance(code, label).values()))
+        except ValueError as e:
+            raise LoadError(str(e)) from e
+    common = """replace(p.quarter, ' - ', ' ') AS quarter, d.quarter_end, {}, split_part(p.industry_group, ' ', 1) AS company_group,
+        l.code, l.section, l.line, l.level, p.value::DECIMAL(24,4) AS value_thousands
+        FROM bs p JOIN balance_sheet_lines l USING (code) JOIN quarters d USING (quarter) JOIN names n USING (id)"""
+    con.execute("CREATE TABLE company_balance_sheet AS SELECT " + common.format(
+        "id AS company_id, n.latest AS company_name, p.name AS reported_name") + " WHERE id NOT IN ('1000012', '1000013') ORDER BY ALL")
+    con.execute("CREATE TABLE industry_balance_sheet AS SELECT " + common.format(
+        "id AS total_id, p.name AS total_name") + " WHERE id = '1000012' ORDER BY ALL")
+    kept = one("SELECT (SELECT count(*) FROM company_balance_sheet) + (SELECT count(*) FROM industry_balance_sheet)")
+    need(kept == one("SELECT count(*) FROM bs"), "Balance sheet rows were lost while splitting totals from companies")
+
+    # Do the lines add up, does each balance sheet balance, and is OSFI's total the sum of the companies?
+    con.execute("CREATE TEMP VIEW b AS SELECT quarter, id, left(code, length(code) - 2) r, value::DECIMAL(24,4) v FROM bs")
+    off = []
+    for parent, kids in [*BALANCE_ROLLUPS.items(), ("P9211799", ["P921089"])]:
+        marks = ",".join(f"'{k}'" for k in kids)
+        found = con.execute(f"""SELECT quarter, id, '{parent}', sum(v) FILTER (r = '{parent}') AS reported, sum(v) FILTER (r IN ({marks})) AS parts
+            FROM b GROUP BY quarter, id HAVING abs(coalesce(reported, 0) - coalesce(parts, 0)) > 2""").fetchall()
+        off += [f for f in found if kids != ["P921089"] or f[:2] not in UNBALANCED]
+    need(not off, f"{len(off)} balance sheet totals do not equal their parts, first: {off[:3]}")
+    off = con.execute("""SELECT quarter, r FROM b GROUP BY quarter, r
+        HAVING abs(coalesce(sum(v) FILTER (id <> '1000012'), 0) - coalesce(sum(v) FILTER (id = '1000012'), 0)) > 1""").fetchall()
+    need(not off, f"OSFI's Canadian balance sheet total is not the sum of the companies, first: {off[:3]}")
+    return kept
 
 
 def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, check_figures=CHECK_FIGURES,
@@ -154,7 +199,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     try:
         con = duckdb.connect(str(tmp))
         try:
-            n, kept = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
+            n, kept, lines = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
         finally:
             con.close()
         tmp.replace(db_path)
@@ -163,7 +208,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     finally:
         for p in leftovers:
             p.unlink(missing_ok=True)
-    return f"Loaded {n:,} rows, kept {kept:,} investment rows. All checks passed."
+    return f"Loaded {n:,} rows, kept {kept:,} investment rows and {lines:,} balance sheet rows. All checks passed."
 
 
 def main():

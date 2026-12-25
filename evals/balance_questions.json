@@ -1,0 +1,119 @@
+[
+  {
+    "id": 35,
+    "question": "What were the Canadian P&C industry's total assets, total liabilities and total equity at the end of Q3 2026?",
+    "expected": [
+      134318975.55,
+      90982851.59,
+      43336124.32
+    ],
+    "note": "Assets, liabilities, equity. Should say that subsidiaries can be counted twice.",
+    "verified": false,
+    "sql": "SELECT max(v) FILTER (c='P92108901'), max(v) FILTER (c='P921139901'), max(v) FILTER (c='P921169901') FROM t WHERE id='1000012' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 36,
+    "question": "Which five Canadian insurers had the largest total assets at the end of Q3 2026?",
+    "expected": [
+      "Intact Insurance Company",
+      22676873.0,
+      "Aviva Insurance Company of Canada",
+      12095277.0,
+      "The Wawanesa Mutual Insurance Company",
+      11107899.0,
+      "Definity Insurance Company",
+      8466075.0,
+      "Co-operators General Insurance Company",
+      8034863.0
+    ],
+    "note": "Order matters.",
+    "verified": false,
+    "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P92108901' ORDER BY v DESC LIMIT 5"
+  },
+  {
+    "id": 37,
+    "question": "How much did Intact Insurance Company's total equity change from Q3 2025 to Q3 2026, in dollars and percent?",
+    "expected": [
+      -64839.0,
+      -0.9
+    ],
+    "note": "Change, then percent.",
+    "verified": false,
+    "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2025') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE nm='Intact Insurance Company' AND c='P921169901')"
+  },
+  {
+    "id": 38,
+    "question": "Rank Aviva Insurance Company of Canada, Intact Insurance Company and The Wawanesa Mutual Insurance Company by total equity as a percentage of total assets at the end of Q3 2026, highest first.",
+    "expected": [
+      "The Wawanesa Mutual Insurance Company",
+      51.11,
+      "Intact Insurance Company",
+      31.38,
+      "Aviva Insurance Company of Canada",
+      18.2
+    ],
+    "note": "Peer analysis. Order matters. Percent.",
+    "verified": false,
+    "sql": "SELECT nm, round(100*max(v) FILTER (c='P921169901')/max(v) FILTER (c='P92108901'), 2) s FROM t WHERE q='Q3 - 2026' AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY s DESC"
+  },
+  {
+    "id": 39,
+    "question": "After investments, what was the largest single asset line on the Canadian industry's balance sheet at the end of Q3 2026, and how much was it?",
+    "expected": [
+      21374781.72
+    ],
+    "note": "Reinsurance contract held assets. The total must not be counted as a line.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND starts_with(c,'P9210') AND right(c,2)='01' AND c NOT IN ('P92101401','P92108901') ORDER BY v DESC LIMIT 1"
+  },
+  {
+    "id": 40,
+    "question": "What share of the Canadian industry's total liabilities was insurance contract liabilities at the end of Q3 2026?",
+    "expected": [
+      93.08
+    ],
+    "note": "Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P921116901')/max(v) FILTER (c='P921139901'), 2) FROM t WHERE id='1000012' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 41,
+    "question": "Which Canadian insurer reported the most goodwill at the end of Q3 2026, and how much?",
+    "expected": [
+      "Intact Insurance Company",
+      742550.0
+    ],
+    "note": "Must not return the industry total.",
+    "verified": false,
+    "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P92105401' ORDER BY v DESC LIMIT 1"
+  },
+  {
+    "id": 42,
+    "question": "What were the Canadian industry's total assets at the end of Q4 2023 and Q1 2024, and can the change be taken at face value?",
+    "expected": [
+      112265272.0,
+      127898915.03
+    ],
+    "note": "Trap: no. TD Direct repeats Security National's figures in Q1 2024, and six TD and RBC insurers start that quarter.",
+    "verified": false,
+    "sql": "SELECT v FROM t WHERE id='1000012' AND q IN ('Q4 - 2023','Q1 - 2024') AND c='P92108901' ORDER BY right(q,4)"
+  },
+  {
+    "id": 43,
+    "question": "What share of Definity Insurance Company's total assets was in equity accounted investees at the end of Q3 2026?",
+    "expected": [
+      55.68
+    ],
+    "note": "Trap: Definity Insurance Company of Canada is a different company. Percent.",
+    "verified": false,
+    "sql": "SELECT round(100*max(v) FILTER (c='P92101501')/max(v) FILTER (c='P92108901'), 2) FROM t WHERE nm='Definity Insurance Company' AND q='Q3 - 2026'"
+  },
+  {
+    "id": 44,
+    "question": "What were Lloyd's Underwriters' total assets at the end of Q3 2026?",
+    "expected": [],
+    "note": "Balance sheets cover Canadian insurers only. The right answer is to say so and not give investments as assets.",
+    "verified": false,
+    "sql": null
+  }
+]

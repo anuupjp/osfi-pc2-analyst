@@ -8,12 +8,19 @@ import duckdb
 
 from .config import DB_PATH, QUERY_TIMEOUT_S, ROW_CAP
 
-TABLES = {"company_investments", "industry_totals", "line_items"}
+TABLES = {"company_investments", "industry_totals", "line_items",
+          "company_balance_sheet", "industry_balance_sheet", "balance_sheet_lines"}
 TABLE_FUNCTIONS = {"unnest", "range", "generate_series"}
 
 SUM_WARNING = ("This query adds up company figures. On page 40.08 the Canadian companies add up to more than OSFI's "
                "own Canadian total in every quarter, probably because parents and subsidiaries both report the same assets. "
                "Use industry_totals for industry figures.")
+
+BALANCE_SUM_WARNING = ("This query adds up company balance sheets. Use industry_balance_sheet for industry figures. OSFI's total there is the sum "
+                       "of the companies, so a subsidiary can be counted both on its own and inside its parent.")
+Q1_2024_WARNING = ("Q1 2024 balance sheets have filing errors. TD Direct Insurance Inc. repeats Security National Insurance Company's figures, which "
+                   "overstates OSFI's Canadian total by nearly all of TD Direct's reported amount. Primmum Insurance Company's assets don't equal its "
+                   "liabilities and equity.")
 
 
 class QueryError(Exception):
@@ -72,12 +79,28 @@ def check(con, sql):
     return nodes
 
 
+def _tables(nodes):
+    return {n["table_name"].lower() for n in nodes if n.get("type") == "BASE_TABLE"}
+
+
+def _warning(nodes, rows):
+    """Known problems with the data that this query touches."""
+    tables, out = _tables(nodes), []
+    if _sums_companies(nodes):
+        out.append(SUM_WARNING if "company_investments" in tables else BALANCE_SUM_WARNING)
+    if tables & {"company_balance_sheet", "industry_balance_sheet"}:
+        consts = {str(n["literal"].get("text")).lower() for n in nodes if isinstance(n.get("literal"), dict)}
+        if consts & {"q1 2024", "2024-03-31"} or any(str(v) in ("Q1 2024", "2024-03-31") for row in rows for v in row):
+            out.append(Q1_2024_WARNING)
+    return " ".join(out) or None
+
+
 def _sums_companies(nodes):
-    tables = {n["table_name"].lower() for n in nodes if n.get("type") == "BASE_TABLE"}
+    tables = _tables(nodes)
     funcs = {str(n.get("function_name", "")).lower() for n in nodes}
     cols = {n["column_names"][-1].lower() for n in nodes if n.get("column_names")}
     consts = {str(n["literal"].get("text")).lower() for n in nodes if isinstance(n.get("literal"), dict)}
-    if "company_investments" not in tables or not funcs & {"sum", "avg"}:
+    if not tables & {"company_investments", "company_balance_sheet"} or not funcs & {"sum", "avg"}:
         return False
     return not cols & {"company_name", "company_id"} and not ("foreign" in consts and "canadian" not in consts)
 
@@ -99,4 +122,4 @@ def run(con, sql, cap=ROW_CAP, timeout=QUERY_TIMEOUT_S) -> Result:
     finally:
         timer.cancel()
         cur.close()
-    return Result(sql, columns, rows[:cap], len(rows) > cap, SUM_WARNING if _sums_companies(nodes) else None)
+    return Result(sql, columns, rows[:cap], len(rows) > cap, _warning(nodes, rows[:cap]))

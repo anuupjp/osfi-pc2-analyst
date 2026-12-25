@@ -1,7 +1,7 @@
 # What the codes mean
 
 OSFI's file identifies every figure by a code, such as `P400811005`. This page explains the 121 codes on page 40.08 of return PC2,
-Summary of investments, that have figures between Q1 2023 and Q3 2026.
+Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet codes](#balance-sheet-pages-9210-and-9211) follow.
 
 **These are this project's reading of OSFI's codes and labels, not official OSFI wording.** For official definitions, see
 [OSFI's P&C return instructions](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions), under page 40.08.
@@ -109,6 +109,79 @@ The load checks these on the balance sheet value for every company and quarter, 
 From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below Investment Grade" on some columns. The same codes were labelled
 "Investment Grade" before that, and row `115` is the below investment grade row. The app goes by the code and keeps OSFI's label beside it.
 
+
+## Balance sheet, pages 92.10 and 92.11
+
+Canadian insurers only. These codes have a page, a row and a two-digit column: `P92101401` is page 92.10, row `14`, column `01`, which is
+investments at the end of the quarter. Column `03` repeats the previous year-end, often restated, and isn't loaded.
+
+Each insurer is shown on its own. Subsidiaries aren't consolidated, so a parent's stake in them is on the equity accounted investees line.
+
+| Code | Section | Line | Type | Note |
+| --- | --- | --- | --- | --- |
+| `P92100101` | Assets | Cash and cash equivalents | Component |  |
+| `P92101101` | Assets | Accrued investment income | Component |  |
+| `P92101401` | Assets | Investments | Component | Each insurer on its own, so it can differ from the page 40.08 total. |
+| `P92101501` | Assets | Equity accounted investees | Component | Stakes in subsidiaries, associates and joint ventures, and pooled funds shared between affiliated companies. |
+| `P92101601` | Assets | Derivative assets | Component |  |
+| `P92101701` | Assets | Investment properties | Component | Includes leased properties that count as investment property. |
+| `P92101801` | Assets | Asset for insurance acquisition cash flows | Component |  |
+| `P92104101` | Assets | Property and equipment | Component | Includes leased property and equipment. |
+| `P92104401` | Assets | Deferred tax assets | Component |  |
+| `P92105001` | Assets | Assets held for sale | Component | Assets in groups being sold. |
+| `P92105201` | Assets | Current tax assets | Component |  |
+| `P92105401` | Assets | Goodwill | Component |  |
+| `P92105601` | Assets | Intangible assets | Component |  |
+| `P92105801` | Assets | Defined benefit pension plan surplus | Component | Pension plans in surplus. |
+| `P92106201` | Assets | Insurance contract assets | Component |  |
+| `P92106401` | Assets | Reinsurance contract held assets | Component |  |
+| `P92108801` | Assets | Other assets | Component | Includes prepaid expenses, receivables and deferred charges not tied to insurance contracts. |
+| `P92108901` | Assets | Total assets | Total |  |
+| `P921103001` | Liabilities | Provisions, accruals and other liabilities | Component | Includes lease liabilities and payables not tied to insurance contracts. |
+| `P921104001` | Liabilities | Liabilities held for sale | Component | Liabilities in groups being sold. Current figures only in Q4 2025. |
+| `P921105001` | Liabilities | Current tax liabilities | Component |  |
+| `P921106001` | Liabilities | Encumbrances on real estate and mortgage loans | Component |  |
+| `P921107001` | Liabilities | Derivative liabilities | Component |  |
+| `P921109001` | Liabilities | Other debt | Component |  |
+| `P921110001` | Liabilities | Deferred tax liabilities | Component |  |
+| `P921111001` | Liabilities | Defined benefit pension plan deficit | Component | Pension plans in deficit. |
+| `P921112001` | Liabilities | Other employment benefits | Component |  |
+| `P921113001` | Liabilities | Subordinated debt | Component |  |
+| `P921114001` | Liabilities | Preferred shares classed as debt | Component |  |
+| `P921116901` | Liabilities | Insurance contract liabilities | Component |  |
+| `P921118901` | Liabilities | Reinsurance contract held liabilities | Component |  |
+| `P921129901` | Liabilities | Liabilities before policyholders' liabilities | Subtotal |  |
+| `P921139901` | Liabilities | Total liabilities | Total |  |
+| `P921141001` | Equity | Policyholders' residual interest (non-stock) | Component | Mainly mutual insurers, where policyholders rather than shareholders own what is left over. |
+| `P921149901` | Equity | Total policyholders' equity | Subtotal |  |
+| `P921151001` | Equity | Common shares issued | Component |  |
+| `P921152001` | Equity | Preferred shares issued | Component |  |
+| `P921153001` | Equity | Contributed surplus | Component |  |
+| `P921155001` | Equity | Retained earnings | Component | Stock companies only. |
+| `P921156001` | Equity | Nuclear and other reserves | Component |  |
+| `P921157001` | Equity | Accumulated other comprehensive income | Component |  |
+| `P921159901` | Equity | Total shareholders' equity | Subtotal |  |
+| `P921169901` | Equity | Total equity | Total | The app uses this line when a question just says equity. It isn't regulatory capital. |
+| `P921179901` | Liabilities and equity | Total liabilities and equity | Total |  |
+| `P921199901` | Liabilities and equity | Total liabilities, equity, head office account, reserves and AOCI | Total |  |
+
+The notes are in our words, from [OSFI's instructions](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions) for pages 20.10, 20.11 and 40.84, which also cover these pages,
+or from the data. Read on 2026-12-25.
+
+The load checks that every total equals its parts for each company and quarter, that total assets equal total liabilities and equity, and that
+OSFI's Canadian total is the sum of the companies. The [filings that don't balance](README.md#known-issues-in-the-data) are listed in the README.
+
+| Total | Equals the sum of |
+| --- | --- |
+| `P92108901` Total assets | all 17 lines above it in its section |
+| `P921129901` Liabilities before policyholders' liabilities | all 13 lines above it in its section |
+| `P921139901` Total liabilities | `P921129901` |
+| `P921149901` Total policyholders' equity | `P921141001` |
+| `P921159901` Total shareholders' equity | `P921151001`, `P921152001`, `P921153001`, `P921155001`, `P921156001`, `P921157001` |
+| `P921169901` Total equity | `P921149901`, `P921159901` |
+| `P921179901` Total liabilities and equity | `P921139901`, `P921169901` |
+| `P921199901` Total liabilities, equity, head office account, reserves and AOCI | `P921179901` |
+
 ## The two industry totals
 
 | Id | Meaning |
@@ -116,7 +189,8 @@ From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below 
 | `1000012` | OSFI's total for Canadian P&C insurers |
 | `1000013` | OSFI's total for foreign P&C insurers |
 
-Use these for industry figures. Adding up the Canadian companies gives more than OSFI's total. See
+Use these for industry figures. On page 40.08, adding up the Canadian companies gives more than OSFI's total. The balance sheet covers only
+`1000012`, and there OSFI's total is exactly the sum of the companies. See
 [known issues in the data](README.md#known-issues-in-the-data) for this and other traps.
 
 ---

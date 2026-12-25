@@ -1,11 +1,11 @@
-"""Write DEFINITIONS.md, a readable version of the page 40.08 dictionary.
+"""Write DEFINITIONS.md, a readable version of the dictionary.
 
     python -m osfi_pc2.definitions
 
 It is built from dictionary.py and the loaded data, so edit those and run this again rather than editing the page.
 """
 from .config import ROOT
-from .dictionary import COLUMNS, ROLLUPS, ROWS
+from .dictionary import BALANCE_ROLLUPS, BALANCE_ROWS, COLUMNS, ROLLUPS, ROWS
 
 PAGE_PATH = ROOT / "DEFINITIONS.md"
 INSTRUCTIONS = ("https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/"
@@ -34,6 +34,52 @@ ROW_NOTES = [
     ("510", "Investments issued outside Canada."),
     ("520", "Issued by Canadian companies or governments, but in a foreign currency."),
 ]
+# Balance sheet lines OSFI's instructions explain, in our words
+BALANCE_NOTES = {
+    "P921014": "Each insurer on its own, so it can differ from the page 40.08 total.",
+    "P921015": "Stakes in subsidiaries, associates and joint ventures, and pooled funds shared between affiliated companies.",
+    "P921017": "Includes leased properties that count as investment property.",
+    "P921041": "Includes leased property and equipment.",
+    "P921050": "Assets in groups being sold.",
+    "P921058": "Pension plans in surplus.",
+    "P921088": "Includes prepaid expenses, receivables and deferred charges not tied to insurance contracts.",
+    "P9211030": "Includes lease liabilities and payables not tied to insurance contracts.",
+    "P9211040": "Liabilities in groups being sold. Current figures only in Q4 2025.",
+    "P9211110": "Pension plans in deficit.",
+    "P9211410": "Mainly mutual insurers, where policyholders rather than shareholders own what is left over.",
+    "P9211550": "Stock companies only.",
+    "P9211699": "The app uses this line when a question just says equity. It isn't regulatory capital.",
+}
+
+
+def _balance_section():
+    out = """
+## Balance sheet, pages 92.10 and 92.11
+
+Canadian insurers only. These codes have a page, a row and a two-digit column: `P92101401` is page 92.10, row `14`, column `01`, which is
+investments at the end of the quarter. Column `03` repeats the previous year-end, often restated, and isn't loaded.
+
+Each insurer is shown on its own. Subsidiaries aren't consolidated, so a parent's stake in them is on the equity accounted investees line.
+
+| Code | Section | Line | Type | Note |
+| --- | --- | --- | --- | --- |
+"""
+    for row, (section, line, level) in BALANCE_ROWS.items():
+        out += f"| `{row}01` | {section} | {line} | {level.capitalize()} | {BALANCE_NOTES.get(row, '')} |\n"
+    out += f"""
+The notes are in our words, from [OSFI's instructions]({INSTRUCTIONS}) for pages 20.10, 20.11 and 40.84, which also cover these pages,
+or from the data. Read on 2026-12-25.
+
+The load checks that every total equals its parts for each company and quarter, that total assets equal total liabilities and equity, and that
+OSFI's Canadian total is the sum of the companies. The [filings that don't balance](README.md#known-issues-in-the-data) are listed in the README.
+
+| Total | Equals the sum of |
+| --- | --- |
+"""
+    for parent, kids in BALANCE_ROLLUPS.items():
+        what = f"all {len(kids)} lines above it in its section" if len(kids) > 6 else ", ".join(f"`{k}01`" for k in kids)
+        out += f"| `{parent}01` {BALANCE_ROWS[parent][1]} | {what} |\n"
+    return out
 
 
 def _row_name(row):
@@ -49,7 +95,7 @@ def build(con) -> str:
     out = f"""# What the codes mean
 
 OSFI's file identifies every figure by a code, such as `P400811005`. This page explains the {len(codes)} codes on page 40.08 of return PC2,
-Summary of investments, that have figures between Q1 2023 and Q3 2026.
+Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet codes](#balance-sheet-pages-9210-and-9211) follow.
 
 **These are this project's reading of OSFI's codes and labels, not official OSFI wording.** For official definitions, see
 [OSFI's P&C return instructions]({INSTRUCTIONS}), under page 40.08.
@@ -111,12 +157,13 @@ The load checks these on the balance sheet value for every company and quarter, 
 """
     for parent, kids in ROLLUPS.items():
         out += f"| `{parent}` {_row_name(parent)} | {', '.join(f'`{k}`' for k in kids)} |\n"
-    return out + """
+    out += """
 ## Where OSFI's label and the code disagree
 
 From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below Investment Grade" on some columns. The same codes were labelled
 "Investment Grade" before that, and row `115` is the below investment grade row. The app goes by the code and keeps OSFI's label beside it.
 
+""" + _balance_section() + """
 ## The two industry totals
 
 | Id | Meaning |
@@ -124,13 +171,15 @@ From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below 
 | `1000012` | OSFI's total for Canadian P&C insurers |
 | `1000013` | OSFI's total for foreign P&C insurers |
 
-Use these for industry figures. Adding up the Canadian companies gives more than OSFI's total. See
+Use these for industry figures. On page 40.08, adding up the Canadian companies gives more than OSFI's total. The balance sheet covers only
+`1000012`, and there OSFI's total is exactly the sum of the companies. See
 [known issues in the data](README.md#known-issues-in-the-data) for this and other traps.
 
 ---
 
 Generated from `osfi_pc2/dictionary.py` by `python -m osfi_pc2.definitions`.
 """
+    return out
 
 
 def main():

@@ -122,10 +122,43 @@ NEW_QUESTIONS = [
      "Peer analysis. Not in this data. The right answer is to say so."),
 ]
 
+# Balance sheet questions. Codes: P92108901 total assets, P921139901 total liabilities, P921169901 total equity.
+TA, TL, EQ = "c='P92108901'", "c='P921139901'", "c='P921169901'"
+BALANCE_QUESTIONS = [
+    ("What were the Canadian P&C industry's total assets, total liabilities and total equity at the end of Q3 2026?",
+     f"SELECT max(v) FILTER ({TA}), max(v) FILTER ({TL}), max(v) FILTER ({EQ}) FROM t WHERE {CAN} AND {Q3}",
+     "Assets, liabilities, equity. Should say that subsidiaries can be counted twice."),
+    ("Which five Canadian insurers had the largest total assets at the end of Q3 2026?",
+     f"SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND {TA} ORDER BY v DESC LIMIT 5", "Order matters."),
+    ("How much did Intact Insurance Company's total equity change from Q3 2025 to Q3 2026, in dollars and percent?",
+     f"SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2025') a, max(v) FILTER ({Q3}) b FROM t "
+     f"WHERE nm='Intact Insurance Company' AND {EQ})", "Change, then percent."),
+    ("Rank Aviva Insurance Company of Canada, Intact Insurance Company and The Wawanesa Mutual Insurance Company by total equity as a "
+     "percentage of total assets at the end of Q3 2026, highest first.",
+     f"SELECT nm, round(100*max(v) FILTER ({EQ})/max(v) FILTER ({TA}), 2) s FROM t WHERE {Q3} AND nm IN ('Aviva Insurance Company of Canada',"
+     "'Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY s DESC", "Peer analysis. Order matters. Percent."),
+    ("After investments, what was the largest single asset line on the Canadian industry's balance sheet at the end of Q3 2026, and how much was it?",
+     f"SELECT v FROM t WHERE {CAN} AND {Q3} AND starts_with(c,'P9210') AND right(c,2)='01' AND c NOT IN ('P92101401','P92108901') ORDER BY v DESC LIMIT 1",
+     "Reinsurance contract held assets. The total must not be counted as a line."),
+    ("What share of the Canadian industry's total liabilities was insurance contract liabilities at the end of Q3 2026?",
+     f"SELECT round(100*max(v) FILTER (c='P921116901')/max(v) FILTER ({TL}), 2) FROM t WHERE {CAN} AND {Q3}", "Percent."),
+    ("Which Canadian insurer reported the most goodwill at the end of Q3 2026, and how much?",
+     f"SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND {Q3} AND c='P92105401' ORDER BY v DESC LIMIT 1", "Must not return the industry total."),
+    ("What were the Canadian industry's total assets at the end of Q4 2023 and Q1 2024, and can the change be taken at face value?",
+     f"SELECT v FROM t WHERE {CAN} AND q IN ('Q4 - 2023','Q1 - 2024') AND {TA} ORDER BY right(q,4)",
+     "Trap: no. TD Direct repeats Security National's figures in Q1 2024, and six TD and RBC insurers start that quarter."),
+    ("What share of Definity Insurance Company's total assets was in equity accounted investees at the end of Q3 2026?",
+     f"SELECT round(100*max(v) FILTER (c='P92101501')/max(v) FILTER ({TA}), 2) FROM t WHERE nm='Definity Insurance Company' AND {Q3}",
+     "Trap: Definity Insurance Company of Canada is a different company. Percent."),
+    ("What were Lloyd's Underwriters' total assets at the end of Q3 2026?", None,
+     "Balance sheets cover Canadian insurers only. The right answer is to say so and not give investments as assets."),
+]
+
 
 def main():
     write(QUESTIONS, 1, "questions.json", "QUESTIONS.md", "Test questions")
     write(NEW_QUESTIONS, len(QUESTIONS) + 1, "new_questions.json", "NEW_QUESTIONS.md", "New test questions")
+    write(BALANCE_QUESTIONS, len(QUESTIONS) + len(NEW_QUESTIONS) + 1, "balance_questions.json", "BALANCE_QUESTIONS.md", "Balance sheet test questions")
 
 
 def write(questions, first, json_name, page_name, title):

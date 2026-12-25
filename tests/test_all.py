@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 from grade import grade, number_in_text  # noqa: E402
 
 from osfi_pc2 import agent  # noqa: E402
-from osfi_pc2.browse import by_quarter, choices, measures  # noqa: E402
+from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, measures  # noqa: E402
 from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
 from osfi_pc2.figures import unsupported  # noqa: E402
@@ -34,7 +34,19 @@ def rows():
             for code in ("P400801005", "P400801035", "P400889905", "P400889935"):
                 g = "Foreign Property & Casualty" if "Foreign" in n else "Canadian Property & Casualty"
                 out.append(["2026", q, "T", i, n, n, g, g, "PC2", "t", "t", code, "PC2: x", "x", "9999-12-31", "10.50"])
+    # Balance sheets come last, so the positions used below stay the same. Rows 24 to 29, then a foreign row and a prior-period row.
+    for i, n in (("1000012", "Total Canadian Property & Casualty"), ("5", "Test Co")):
+        out += [bs_row(i, n, "P92101401"), bs_row(i, n, "P92108901"), *(bs_row(i, n, c) for c in EQUITY_SIDE)]
+    out.append(bs_row("1000013", "Total Foreign Property & Casualty", "P92108901", "7", "Foreign Property & Casualty"))
+    out.append(bs_row("5", "Test Co", "P92108903", "7"))
     return out
+
+
+EQUITY_SIDE = ["P921151001", "P921159901", "P921169901", "P921179901", "P921199901"]
+
+
+def bs_row(i, n, code, value="10.50", group="Canadian Property & Casualty"):
+    return ["2026", "Q3 - 2026", "T", i, n, n, group, group, "PC2", "t", "t", code, "PC2: y", "y", "9999-12-31", value]
 
 
 def make(tmp_path, data, header=HEADER):
@@ -44,7 +56,7 @@ def make(tmp_path, data, header=HEADER):
     return p
 
 
-def do_load(tmp_path, data, header=HEADER, n=24, figs=()):
+def do_load(tmp_path, data, header=HEADER, n=40, figs=()):
     return load(make(tmp_path, data, header), tmp_path / "out" / "x.duckdb", expected_rows=n, check_figures=figs,
                 expected_quarters=["Q2 - 2026", "Q3 - 2026"])
 
@@ -65,7 +77,7 @@ def change(i, col, val):
 
 
 @pytest.mark.parametrize("edit, message", [
-    (lambda d: d.pop(), "Expected 24 rows"),
+    (lambda d: d.pop(), "Expected 40 rows"),
     (change(0, 15, "abc"), "not numbers"),
     (change(0, 14, ""), "inactive dates"),
     (change(8, 11, "P400801035"), "more than once"),
@@ -75,6 +87,10 @@ def change(i, col, val):
     (change(0, 11, "P400877705"), "Unknown page 40.08 line"),
     (change(9, 15, "99"), "do not"),
     (change(0, 12, "PC2: something else"), "different labels"),
+    (change(24, 11, "P92107701"), "Unknown balance sheet line"),
+    (change(24, 15, "99"), "do not equal their parts"),
+    (lambda d: [change(i, 15, "99")(d) for i in (31, 32)], "do not equal their parts"),
+    (lambda d: [change(i, 15, "99")(d) for i in range(31, 38)], "not the sum of the companies"),
 ])
 def test_bad_load_stops_and_cleans_up(tmp_path, edit, message):
     data = rows()
@@ -293,6 +309,64 @@ def test_grading_accepts_osfis_way_of_writing_a_quarter():
     assert not grade(["Q4 2025", 3024019.6], SimpleNamespace(text="Q3 - 2025: 3,024,019.6", problem=None))[0]
 
 
+# ---- balance sheet
+
+@needs_db
+def test_balance_sheet_is_canadian_and_warns_about_q1_2024(con):
+    assert run(con, "SELECT DISTINCT company_group FROM company_balance_sheet UNION SELECT DISTINCT company_group FROM industry_balance_sheet").rows == [("Canadian",)]
+    assert run(con, "SELECT DISTINCT total_id FROM industry_balance_sheet").rows == [("1000012",)]
+    s = "SELECT quarter, value_thousands FROM industry_balance_sheet WHERE code='P92108901' {} ORDER BY quarter_end"
+    assert "TD Direct" in run(con, s.format("")).warning and "TD Direct" in run(con, s.format("AND quarter='Q1 2024'")).warning
+    r = run(con, s.format("AND quarter='Q3 2026'"))
+    assert r.rows == [("Q3 2026", Decimal("134318975.55"))] and r.warning is None
+    added = run(con, "SELECT sum(value_thousands) FROM company_balance_sheet WHERE code='P92108901' AND quarter='Q3 2026'")
+    assert "inside its parent" in added.warning and "40.08" not in added.warning
+    # Page 40.08 doesn't have the Q1 2024 repeat, so it must not get this warning
+    assert run(con, "SELECT value_thousands FROM industry_totals WHERE code='P400889935' AND quarter='Q1 2024'").warning is None
+
+
+@needs_db
+def test_balance_answers_agree_with_app_database(con):
+    q = {x["id"]: x["expected"] for x in json.loads((ROOT / "evals/balance_questions.json").read_text("utf-8"))}
+    assert list(q) == list(range(35, 45)) and q[44] == []
+    flat = lambda s: [x if isinstance(x, str) else pytest.approx(float(x), abs=0.006) for row in run(con, s).rows for x in row]
+    w, ta = "quarter='Q3 2026'", "line='Total assets'"
+    part = "100*max(value_thousands) FILTER (line='{}')/max(value_thousands) FILTER (line='{}')"
+    assert flat(f"SELECT value_thousands FROM industry_balance_sheet WHERE {w} AND line IN ('Total assets','Total liabilities','Total equity') ORDER BY code") == q[35]
+    assert flat(f"SELECT company_name, value_thousands FROM company_balance_sheet WHERE {w} AND {ta} ORDER BY 2 DESC LIMIT 5") == q[36]
+    intact = "(SELECT value_thousands FROM company_balance_sheet WHERE company_id='27906' AND line='Total equity' AND quarter='{}')"
+    now, then = intact.format("Q3 2026"), intact.format("Q3 2025")
+    assert flat(f"SELECT {now}-{then}, 100*({now}/{then}-1)") == q[37]
+    assert flat(f"SELECT company_name, {part.format('Total equity', 'Total assets')} s FROM company_balance_sheet WHERE {w} AND company_id IN "
+                "(SELECT company_id FROM company_balance_sheet WHERE company_name IN ('Aviva Insurance Company of Canada','Intact Insurance Company',"
+                "'The Wawanesa Mutual Insurance Company')) GROUP BY 1 ORDER BY s DESC") == q[38]
+    top = run(con, f"SELECT line, value_thousands FROM industry_balance_sheet WHERE {w} AND section='Assets' AND level='component' ORDER BY 2 DESC LIMIT 2").rows
+    assert top[0][0] == "Investments" and top[1][0] == "Reinsurance contract held assets" and [float(top[1][1])] == q[39]
+    assert flat(f"SELECT {part.format('Insurance contract liabilities', 'Total liabilities')} FROM industry_balance_sheet WHERE {w}") == q[40]
+    assert flat(f"SELECT company_name, value_thousands FROM company_balance_sheet WHERE {w} AND line='Goodwill' ORDER BY 2 DESC LIMIT 1") == q[41]
+    assert flat(f"SELECT value_thousands FROM industry_balance_sheet WHERE {ta} AND quarter IN ('Q4 2023','Q1 2024') ORDER BY quarter_end") == q[42]
+    assert flat(f"SELECT {part.format('Equity accounted investees', 'Total assets')} FROM company_balance_sheet WHERE {w} AND company_name='Definity Insurance Company'") == q[43]
+
+
+@needs_db
+def test_balance_table_matches_the_data(con):
+    ids = balance_choices(con)
+    assert next(iter(ids)) == "1000012" and "1000013" not in ids
+    cells = 0
+    for i in ids:
+        t = balance_by_quarter(con, i)
+        assert len(t.columns) == 18 and t["Line"].is_unique
+        cells += int(t.iloc[:, 3:].notna().sum().sum())
+    assert cells == con.execute("SELECT (SELECT count(*) FROM company_balance_sheet) + (SELECT count(*) FROM industry_balance_sheet)").fetchone()[0]
+
+
+@needs_db
+def test_claude_gets_every_code_once(con):
+    prompt = agent.system_prompt(con)
+    codes = [r[0] for r in con.execute("SELECT code FROM line_items UNION ALL SELECT code FROM balance_sheet_lines").fetchall()]
+    assert all(prompt.count(f"\n{c} | ") == 1 for c in codes)
+
+
 @needs_db
 def test_definitions_page_is_up_to_date(con):
     from osfi_pc2.definitions import PAGE_PATH, build
@@ -321,6 +395,19 @@ def test_app_table_changes_with_the_company(monkeypatch):
     assert list(app.dataframe[0].value.columns[2:4]) == ["Q1 2023", "Q2 2023"]
     app.selectbox(key="entity").set_value("27924").run()
     assert not app.exception and "Travelers" in app.info[0].value
+
+
+@needs_db
+def test_app_shows_the_balance_sheet(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    app.radio(key="source").set_value("Balance sheet").run()
+    assert not app.exception and "TD Direct" in app.warning[0].value
+    t = app.dataframe[0].value.set_index("Line")
+    assert t.loc["Total assets", "Q3 2026"] == 134318975.55
+    app.selectbox(key="balance_entity").set_value("27906").run()
+    assert not app.exception and not app.warning
 
 
 @needs_db
