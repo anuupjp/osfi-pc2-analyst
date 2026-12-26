@@ -5,7 +5,7 @@
 It is built from dictionary.py and the loaded data, so edit those and run this again rather than editing the page.
 """
 from .config import ROOT
-from .dictionary import BALANCE_ROLLUPS, BALANCE_ROWS, COLUMNS, INCOME_ROLLUPS, INCOME_ROWS, ROLLUPS, ROWS
+from .dictionary import BALANCE_ROLLUPS, BALANCE_ROWS, COLUMNS, IBC_PAPER, INCOME_ROLLUPS, INCOME_ROWS, RATIOS, ROLLUPS, ROWS
 
 PAGE_PATH = ROOT / "DEFINITIONS.md"
 INSTRUCTIONS = ("https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/"
@@ -130,6 +130,39 @@ The load checks every total below for each company and quarter, and that OSFI's 
     return out
 
 
+def _ratio_section():
+    out = f"""
+## Ratios
+
+**Worked out by this project, not published by OSFI.** Canadian insurers and OSFI's Canadian total only. The insurance ratios follow the
+[IFRS 17 Metrics Discussion Paper]({IBC_PAPER}) by Insurance Bureau of Canada (IBC), June 2025, page 9. IBC offers them as preliminary, not as a standard,
+and doesn't propose a yield or a return on equity. Those two divide by an average balance, as insurers such as Generali and Zurich do for investments.
+
+| Ratio | Formula | Source |
+| --- | --- | --- |
+"""
+    for name, (_, _, words, source) in RATIOS.items():
+        out += f"| {name} | {words} | {source} |\n"
+    out += """
+- **Reading them:** for the insurance ratios, below 100% is a profit on that measure and above 100% is a loss.
+- **Periods:** each quarter alone, the year to date, and the last four quarters. Yield and return on equity cover the last four quarters only and use
+  the average of five quarter-end balances.
+- **Not the same as insurers' published combined ratios.** Many insurers use claims before discounting, or revenue after reinsurance premiums. The pages
+  loaded here don't show either.
+- **Investment yield** includes market gains and losses. It leaves out stakes in affiliates and the income from them, which OSFI shows on separate lines.
+- **Return on equity** for the industry is a rough guide, because subsidiaries can be counted twice.
+
+The app marks a ratio with a caution when:
+
+- the filing errors in Q1 2024 affect it
+- stakes in affiliates are more than 25% of the insurer's cash, investments and affiliates, so the yield would mislead
+- revenue in the period is under C$1 million, or the ratio is above 200% or below -200%
+
+The load checks that 100% less the net insurance service ratio is OSFI's insurance service result as a share of revenue, for every filing.
+"""
+    return out
+
+
 def _row_name(row):
     asset_class, detail, _, level = ROWS[row]
     if level != "component":
@@ -144,7 +177,8 @@ def build(con) -> str:
 
 OSFI's file identifies every figure by a code, such as `P400811005`. This page explains the {len(codes)} codes on page 40.08 of return PC2,
 Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet](#balance-sheet-pages-9210-and-9211) and
-[income statement](#income-statement-pages-9222-and-9242) codes follow.
+[income statement](#income-statement-pages-9222-and-9242) codes follow, then the
+[ratios](#ratios) this project works out from them.
 
 **These are this project's reading of OSFI's codes and labels, not official OSFI wording.** For official definitions, see
 [OSFI's P&C return instructions]({INSTRUCTIONS}), under page 40.08.
@@ -212,7 +246,7 @@ The load checks these on the balance sheet value for every company and quarter, 
 From Q4 2024, OSFI's labels for row `110`, federal government bonds, say "Below Investment Grade" on some columns. The same codes were labelled
 "Investment Grade" before that, and row `115` is the below investment grade row. The app goes by the code and keeps OSFI's label beside it.
 
-""" + _balance_section() + _income_section() + """
+""" + _balance_section() + _income_section() + _ratio_section() + """
 ## The two industry totals
 
 | Id | Meaning |

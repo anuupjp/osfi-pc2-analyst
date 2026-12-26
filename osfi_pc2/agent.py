@@ -12,7 +12,7 @@ from .query import QueryError, Result, run
 
 TOOL = {
     "name": "run_sql",
-    "description": f"Run one read-only DuckDB SELECT on the PC2 investment, balance sheet and income statement tables. Returns at most {ROW_CAP} rows.",
+    "description": f"Run one read-only DuckDB SELECT on the PC2 investment, balance sheet, income statement and ratio tables. Returns at most {ROW_CAP} rows.",
     "input_schema": {
         "type": "object",
         "properties": {"sql": {"type": "string", "description": "A single SELECT statement"}},
@@ -32,9 +32,9 @@ Three parts of return PC2, for the 15 quarters from Q1 2023 to Q3 2026:
 - Income statement: page 92.22, plus total other comprehensive income and total comprehensive income from page 92.42, for Canadian insurers only.
 Investment and balance sheet figures are balances at the end of the quarter. Income statement figures cover a period (rule 17). Values are in thousands of Canadian dollars. If a question needs anything else, such as \
 premiums, claims by line of business, cash flows, regulatory capital or its ratios (MCT), or a quarter outside that range, say it is not \
-in this data and do not estimate it. The same goes for a foreign insurer's or the foreign industry's balance sheet or income statement. A combined ratio, \
-a loss ratio and an investment yield are not in the data either, and there is more than one way to define them. Say so without giving any figures, and \
-offer the insurance service result or the investment return instead.
+in this data and do not estimate it. The same goes for a foreign insurer's or the foreign industry's balance sheet or income statement. A \
+loss ratio, a claims ratio and an underwriting expense ratio are not in the data either, because insurance service expenses mix claims with other costs. Say so without giving any figures, and \
+offer the net insurance service ratio instead. Nine other ratios are worked out by this app from the two statements (rule 20).
 
 TABLES
 company_investments: one row per quarter, company and code.
@@ -54,6 +54,11 @@ company_income_statement: one row per quarter, company and code.
   year_to_date_thousands, quarter_only_thousands
 industry_income_statement: OSFI's own Canadian total. Same columns, but total_id (always '1000012') and total_name instead of the company columns.
 income_statement_lines: the dictionary for the income statement. code, section, line, level, effect, osfi_label
+company_ratios: one row per quarter, company, period and ratio. Canadian insurers only.
+  quarter, quarter_end, company_id, company_name, reported_name, period ('quarter', 'year to date' or 'last four quarters'), ratio, percent,
+  numerator_thousands, denominator_thousands, caution (NULL when there is none)
+industry_ratios: the same ratios on OSFI's Canadian total. Same columns, but total_id (always '1000012') instead of the company columns.
+ratio_definitions: ratio, formula, source, divided_by
 
 RULES
 1. Get every figure from run_sql. Never answer with a number from memory, and don't add facts about a company that aren't in the data.
@@ -107,6 +112,17 @@ credit losses. OSFI's own "net investment income" line (P922223001) leaves out i
 investment income, give both and explain the difference. "Net income" means P922299901. "Profit", with nothing else, means the same.
 19. On the income statement, effect says whether a line is added to or subtracted from its total. Expenses and taxes marked subtracted are positive \
 numbers. Net expenses from reinsurance contracts held is an added line, so a negative figure there is a cost.
+20. Ratios. Take them from company_ratios or industry_ratios, never by dividing lines yourself. Always filter on one period and select percent, period and caution.
+- "Combined ratio" with nothing else means the operating combined ratio. "Yield" means the investment yield, and ROE means the return on equity. For the net \
+insurance service ratio, also give the gross ratio and the reinsurance impact it adds up from. Below 100% is a profit on that measure and above 100% a loss, so lower is better.
+- Period: when a question names a single quarter, lead with period 'quarter' and also give 'last four quarters'. For a full year use 'year to date' at Q4. \
+Investment yield and return on equity exist only for 'last four quarters', from Q1 2024 for the industry, so use that at Q4 for a full year, and always say it covers four quarters.
+- Give the formula in one short sentence, and say the ratio is worked out by this app, not published by OSFI. The insurance ratios follow a 2025 proposal by the Insurance Bureau of Canada (IBC). \
+For a combined ratio, add that insurers' own published ones usually differ, because many use undiscounted claims or revenue after reinsurance.
+- The investment yield includes market gains and losses, and leaves out stakes in affiliates and their income.
+- If caution is filled in, lead with that warning and don't present the ratio as a fair measure. In a ranking or a count, keep only rows where caution IS NULL, and say \
+how many insurers that left out, from a query. A small insurer can still top a ranking, so give its revenue or average balance too.
+- State a change between two ratios in percentage points.
 
 KNOWN BREAKS OVER TIME
 Mention a break when the answer uses that quarter, or compares a quarter before it with one on or after it. Otherwise leave it out: an answer about Q3 2026 alone needs none of these.
@@ -155,8 +171,9 @@ def system_prompt(con) -> str:
     rows = con.execute("SELECT code, label, level FROM line_items ORDER BY code").fetchall()
     lines = con.execute("SELECT code, section || ': ' || line, level FROM balance_sheet_lines ORDER BY code").fetchall()
     income = con.execute("SELECT code, section || ': ' || line, level || ', ' || effect FROM income_statement_lines ORDER BY code").fetchall()
+    ratios = con.execute("SELECT ratio, formula, divided_by FROM ratio_definitions ORDER BY position").fetchall()
     show = lambda items: "\n".join(f"{c} | {l} | {lv}" for c, l, lv in items)
-    return f"{RULES}Page 40.08, investments\n{show(rows)}\n\nPages 92.10 and 92.11, balance sheet\n{show(lines)}\n\nPages 92.22 and 92.42, income statement\n{show(income)}"
+    return f"{RULES}Page 40.08, investments\n{show(rows)}\n\nPages 92.10 and 92.11, balance sheet\n{show(lines)}\n\nPages 92.22 and 92.42, income statement\n{show(income)}\n\nRatios: name, formula, divided by\n{show(ratios)}"
 
 
 def _plain(v):

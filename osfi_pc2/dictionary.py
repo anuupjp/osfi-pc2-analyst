@@ -227,3 +227,32 @@ def describe_income(code: str, osfi_label: str) -> dict:
     section, line, level, sign = INCOME_ROWS[row]
     effect = {1: "added", -1: "subtracted", 0: "not in any total"}[sign]
     return dict(code=code, section=section, line=line, level=level, effect=effect, osfi_label=osfi_label)
+
+
+# ---- Ratios worked out by this project. None of them is published by OSFI.
+# The first seven follow Insurance Bureau of Canada, "IFRS 17 Metrics Discussion Paper", June 2025, page 9. IBC doesn't propose a yield or a
+# return on equity. Those two divide by an average balance, as Generali and Zurich do for investments.
+IBC_PAPER = "https://a.storyblok.com/f/286005117235877/5dff6ca85d/ifrs17-metrics-discussion-paper-2025.pdf"
+REVENUE = "P9222099"
+INVESTED = ["P921001", "P921014", "P921017"]      # cash, investments and investment properties. Income from affiliates is on another line.
+AFFILIATES, EQUITY = "P921015", "P9211699"
+_GROSS, _REINSURANCE = {"P9222110": 1}, {"P9222120": -1}
+_GENERAL, _FINANCE = {"P9222420": 1}, {"P9222310": -1, "P9222320": -1}
+
+# name: (what is divided, as {row: sign}, what it is divided by, formula in words, source)
+RATIOS = {
+    "Gross insurance service ratio": (_GROSS, "revenue", "Insurance service expenses / total insurance revenue", "IBC"),
+    "Reinsurance impact ratio": (_REINSURANCE, "revenue", "Net expenses from reinsurance contracts held / total insurance revenue", "IBC"),
+    "Net insurance service ratio": (_GROSS | _REINSURANCE, "revenue", "Gross insurance service ratio + reinsurance impact ratio", "IBC"),
+    "General and operating expense ratio": (_GENERAL, "revenue", "General and operating expenses / total insurance revenue", "IBC"),
+    "Operating combined ratio": (_GROSS | _REINSURANCE | _GENERAL, "revenue",
+                                 "Net insurance service ratio + general and operating expense ratio", "IBC"),
+    "Net insurance finance expense ratio": (_FINANCE, "revenue",
+                                            "Net finance expenses from insurance and reinsurance contracts / total insurance revenue", "IBC"),
+    "Comprehensive combined ratio": (_GROSS | _REINSURANCE | _GENERAL | _FINANCE, "revenue",
+                                     "Operating combined ratio + net insurance finance expense ratio", "IBC"),
+    "Investment yield": ({"P9222300": 1}, "invested", "Investment return / average cash, investments and investment properties", "This project"),
+    "Return on equity": ({"P9222999": 1}, "equity", "Net income / average total equity", "This project"),
+}
+PERIODS = {"quarter": "That quarter alone", "year to date": "Start of the fiscal year to the end of that quarter",
+           "last four quarters": "The four quarters ending with that one"}

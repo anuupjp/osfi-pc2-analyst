@@ -3,7 +3,7 @@
 **How much do Canada's P&C insurers have invested?** Add up every Canadian company in OSFI's public file for Q3 2026 and you get C$93.7 billion.
 OSFI's own total is C$82.6 billion. The obvious answer is C$11 billion too high, probably because parents and subsidiaries report the same assets.
 
-This app answers plain-English questions about insurers' investments, balance sheets and income statements, and is built to avoid traps like this one. Claude writes the SQL, DuckDB runs it, and you see
+This app answers plain-English questions about insurers' investments, balance sheets, income statements and ratios, and is built to avoid traps like this one. Claude writes the SQL, DuckDB runs it, and you see
 the answer with every query behind it.
 
 ![The app explains that the Canadian companies add up to C$11.06 billion more than OSFI's total, and shows the SQL it used](docs/answer.png)
@@ -33,6 +33,11 @@ Three parts of return PC2, for all 15 quarters from Q1 2023 to Q3 2026:
 - **Investments:** page 40.08 (Summary of investments), for Canadian and foreign insurers.
 - **Balance sheet:** pages 92.10 and 92.11 (assets, liabilities and equity), for Canadian insurers only.
 - **Income statement:** page 92.22, plus two totals from page 92.42, for Canadian insurers only. For the year to date, and for each quarter alone.
+
+From the two statements the app also works out nine **ratios** for each insurer and the industry: seven insurance ratios that follow
+[a 2025 proposal by Insurance Bureau of Canada](https://a.storyblok.com/f/286005117235877/5dff6ca85d/ifrs17-metrics-discussion-paper-2025.pdf), such as the
+net insurance service ratio and the operating combined ratio, plus an investment yield and a return on equity. OSFI doesn't publish these. The formulas
+are in [DEFINITIONS.md](DEFINITIONS.md#ratios).
 
 A second tab shows every line by quarter for any company or the whole industry, without using Claude.
 Not affiliated with or endorsed by OSFI.
@@ -93,6 +98,10 @@ Haiku 5.5 is the default model to keep the cost low.
   lands in the later one. If an insurer stops filing partway through a year, its income drops out of the industry's next quarter. That matters most
   in Q4 2023, when Definity Financial Corporation and three others stopped.
 - In Q1 2023, Suecia Re's balance sheet is out by C$6 million and Arch Insurance Canada's by C$3 thousand.
+- The app's combined ratios usually differ from the ones insurers publish. Many insurers use claims before discounting, or revenue after reinsurance
+  premiums, and the pages loaded here show neither.
+- The investment yield leaves out stakes in affiliates and their income. That distorts it for insurers that hold most of their investments that way:
+  Intact Insurance Company's comes out at 17.6% for 2025. The app marks any insurer where such stakes are more than 25% of cash and investments.
 - Four companies changed name. The app uses the latest name and keeps the one reported each quarter.
 - In Q1 2024 one foreign insurer's corporate private bonds are split by accounting category on the wrong row. Its balance sheet values are fine.
 - Some investment grade federal bond codes carry a "Below Investment Grade" label. The app uses the code and keeps OSFI's label beside it.
@@ -110,9 +119,12 @@ Haiku 5.5 is the default model to keep the cost low.
 ```
 
 The first needs no API key. The second is billed, and runs only after every expected answer in the list is marked verified, unless you add `--draft`.
-Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to run all four lists of questions.
+Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to run all five lists of questions.
 
 ## Results
+
+**Ratios.** Added after the runs below and not yet tested with Claude. Question 34 asks for a combined ratio, which the app was then right to decline.
+The expected answer is now a figure.
 
 **With balance sheets and income statements.** All 54 questions were run once on 2026-12-25 with Haiku 5.5. It was the first run of the 20 new ones, 10 for
 each statement. All 54 main answers were correct, for US$0.122 in total and 5.3 seconds on average. Every answer was read by hand, and three had a remark

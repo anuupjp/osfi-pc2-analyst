@@ -2,7 +2,8 @@
 
 OSFI's file identifies every figure by a code, such as `P400811005`. This page explains the 121 codes on page 40.08 of return PC2,
 Summary of investments, that have figures between Q1 2023 and Q3 2026. The [balance sheet](#balance-sheet-pages-9210-and-9211) and
-[income statement](#income-statement-pages-9222-and-9242) codes follow.
+[income statement](#income-statement-pages-9222-and-9242) codes follow, then the
+[ratios](#ratios) this project works out from them.
 
 **These are this project's reading of OSFI's codes and labels, not official OSFI wording.** For official definitions, see
 [OSFI's P&C return instructions](https://www.osfi-bsif.gc.ca/en/data-forms/reporting-returns/filing-financial-returns/financial-reporting-instructions/pc-insurance-return-section-iv-detailed-instructions), under page 40.08.
@@ -243,6 +244,40 @@ The load checks every total below for each company and quarter, and that OSFI's 
 | `P922251001` Profit (loss) after taxes | `P922244001` - `P922249901` |
 | `P922299901` Net income (loss) | `P922251001` + `P922252001` |
 | `P92423901` Total comprehensive income (loss) | `P922299901` + `P92422101` |
+
+## Ratios
+
+**Worked out by this project, not published by OSFI.** Canadian insurers and OSFI's Canadian total only. The insurance ratios follow the
+[IFRS 17 Metrics Discussion Paper](https://a.storyblok.com/f/286005117235877/5dff6ca85d/ifrs17-metrics-discussion-paper-2025.pdf) by Insurance Bureau of Canada (IBC), June 2025, page 9. IBC offers them as preliminary, not as a standard,
+and doesn't propose a yield or a return on equity. Those two divide by an average balance, as insurers such as Generali and Zurich do for investments.
+
+| Ratio | Formula | Source |
+| --- | --- | --- |
+| Gross insurance service ratio | Insurance service expenses / total insurance revenue | IBC |
+| Reinsurance impact ratio | Net expenses from reinsurance contracts held / total insurance revenue | IBC |
+| Net insurance service ratio | Gross insurance service ratio + reinsurance impact ratio | IBC |
+| General and operating expense ratio | General and operating expenses / total insurance revenue | IBC |
+| Operating combined ratio | Net insurance service ratio + general and operating expense ratio | IBC |
+| Net insurance finance expense ratio | Net finance expenses from insurance and reinsurance contracts / total insurance revenue | IBC |
+| Comprehensive combined ratio | Operating combined ratio + net insurance finance expense ratio | IBC |
+| Investment yield | Investment return / average cash, investments and investment properties | This project |
+| Return on equity | Net income / average total equity | This project |
+
+- **Reading them:** for the insurance ratios, below 100% is a profit on that measure and above 100% is a loss.
+- **Periods:** each quarter alone, the year to date, and the last four quarters. Yield and return on equity cover the last four quarters only and use
+  the average of five quarter-end balances.
+- **Not the same as insurers' published combined ratios.** Many insurers use claims before discounting, or revenue after reinsurance premiums. The pages
+  loaded here don't show either.
+- **Investment yield** includes market gains and losses. It leaves out stakes in affiliates and the income from them, which OSFI shows on separate lines.
+- **Return on equity** for the industry is a rough guide, because subsidiaries can be counted twice.
+
+The app marks a ratio with a caution when:
+
+- the filing errors in Q1 2024 affect it
+- stakes in affiliates are more than 25% of the insurer's cash, investments and affiliates, so the yield would mislead
+- revenue in the period is under C$1 million, or the ratio is above 200% or below -200%
+
+The load checks that 100% less the net insurance service ratio is OSFI's insurance service result as a share of revenue, for every filing.
 
 ## The two industry totals
 

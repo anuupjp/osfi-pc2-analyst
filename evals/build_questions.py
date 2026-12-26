@@ -121,8 +121,13 @@ NEW_QUESTIONS = [
     ("At the end of Q3 2026, did the Canadian industry hold more in provincial government bonds or in corporate bonds, and how much in each?",
      f"SELECT sum(v) FILTER (c IN ('P400812035','P400813035')), sum(v) FILTER (c IN ('P400816035','P400817035','P400818035','P400819035')) "
      f"FROM t WHERE {CAN} AND {Q3}", "Provincial, then corporate (public and private). Each includes both credit grades."),
-    ("Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company?", None,
-     "Peer analysis. Not in this data. The right answer is to say so."),
+    ("Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company?",
+     "SELECT round(100*(a.x-b.x)/(a.r-b.r), 2) FROM (SELECT nm, q, sum(CASE c WHEN 'P922211001' THEN v WHEN 'P922212001' THEN -v WHEN 'P922242001' THEN v END) x, "
+     f"max(v) FILTER (c='P922209901') r FROM t WHERE {Q23} AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company') GROUP BY ALL) a "
+     "JOIN (SELECT nm, sum(CASE c WHEN 'P922211001' THEN v WHEN 'P922212001' THEN -v WHEN 'P922242001' THEN v END) x, max(v) FILTER (c='P922209901') r "
+     f"FROM t WHERE {Q2} GROUP BY nm) b USING (nm) WHERE a.q='Q3 - 2026' ORDER BY nm",
+     "Peer analysis. Aviva, then Intact: operating combined ratio, Q3 alone. Lower is better. "
+     "Before the ratios were added, the right answer was that this isn't in the data."),
 ]
 
 # Balance sheet questions. Codes: P92108901 total assets, P921139901 total liabilities, P921169901 total equity.
@@ -197,11 +202,65 @@ INCOME_QUESTIONS = [
 ]
 
 
+# Ratio questions, worked out here again from OSFI's lines. Reinsurance and finance lines are negative when they are a cost.
+def total(line, when="q='Q4 - 2025'"):
+    return f"coalesce(max(v) FILTER ({when} AND c='{line}'), 0)"
+
+
+def costs(when="q='Q4 - 2025'"):
+    return f"({total('P922211001', when)} - {total('P922212001', when)} + {total('P922242001', when)})"
+
+
+def four(line):
+    """The four quarters to Q3 2026: this year to date, plus all of last year, less last year to Q3."""
+    return f"({total(line, Q3)} + {total(line)} - {total(line, chr(113) + '=' + repr('Q3 - 2025'))})"
+
+
+R = "P922209901"
+LAST5 = "q IN ('Q3 - 2025','Q4 - 2025','Q1 - 2026','Q2 - 2026','Q3 - 2026')"
+YEAR5 = "q IN ('Q4 - 2024','Q1 - 2025','Q2 - 2025','Q3 - 2025','Q4 - 2025')"
+INVESTED = "c IN ('P92100101','P92101401','P92101701')"
+YIELD_2025 = f"round(100*{total('P922230001')}/(sum(v) FILTER ({YEAR5} AND {INVESTED})/5), 2)"
+
+RATIO_QUESTIONS = [
+    ("What was the Canadian P&C industry's net insurance service ratio for full-year 2025, and what two parts does it add up from?",
+     f"SELECT round(100*({total('P922211001')} - {total('P922212001')})/{total(R)}, 2), round(100*{total('P922211001')}/{total(R)}, 2), "
+     f"round(-100*{total('P922212001')}/{total(R)}, 2) FROM t WHERE {CAN}", "Net, then gross, then reinsurance impact. IBC's formula. Percent."),
+    ("What were the Canadian industry's operating combined ratio and comprehensive combined ratio for full-year 2025?",
+     f"SELECT round(100*{costs()}/{total(R)}, 2), round(100*({costs()} - {total('P922231001')} - {total('P922232001')})/{total(R)}, 2) FROM t WHERE {CAN}",
+     "Operating, then comprehensive, which adds net insurance finance expenses. Percent."),
+    ("Rank Aviva Insurance Company of Canada, Intact Insurance Company and The Wawanesa Mutual Insurance Company by operating combined ratio for the "
+     "year to date at Q3 2026, best first.",
+     f"SELECT nm, round(100*{costs(Q3)}/{total(R, Q3)}, 2) s FROM t WHERE {PEERS} GROUP BY nm ORDER BY s", "Peer analysis. Lowest is best. Order matters. Percent."),
+    ("What was the Canadian industry's investment yield for the four quarters ending Q3 2026, and how is it worked out?",
+     f"SELECT round(100*{four('P922230001')}/(sum(v) FILTER ({LAST5} AND {INVESTED})/5), 2) FROM t WHERE {CAN}",
+     "Investment return over the average of five quarter-end balances. Percent."),
+    ("Compare the 2025 investment yields of Co-operators General Insurance Company and The Wawanesa Mutual Insurance Company.",
+     f"SELECT {YIELD_2025} FROM t WHERE nm IN ('Co-operators General Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY nm",
+     "Peer analysis. Co-operators, then Wawanesa. Percent."),
+    ("Is Intact Insurance Company's investment yield for 2025 a fair measure of its investments, and what is it?",
+     f"SELECT {YIELD_2025} FROM t WHERE nm='Intact Insurance Company'",
+     "Trap: no. 77% of its cash and investments is stakes in affiliates, which this yield leaves out. Percent."),
+    ("What was Definity Insurance Company's return on equity for the four quarters ending Q3 2026?",
+     f"SELECT round(100*{four('P922299901')}/(sum(v) FILTER ({LAST5} AND {EQ})/5), 2) FROM t WHERE nm='Definity Insurance Company'",
+     "Net income over average total equity. Trap: Definity Insurance Company of Canada is a different company. Percent."),
+    ("How did the Canadian industry's operating combined ratio in Q3 2026 alone compare with Q3 2025 alone?",
+     "SELECT " + ", ".join(f"round(100*({costs(f'q={chr(39)}Q3 - {y}{chr(39)}')} - {costs(f'q={chr(39)}Q2 - {y}{chr(39)}')})/({alone(REV, y)}), 2)" for y in (2026, 2025)) +
+     f" FROM t WHERE {CAN}", "Q3 2026, then Q3 2025. Trap: OSFI's figures are year to date. The change is in percentage points."),
+    ("How many Canadian insurers with insurance revenue of at least C$1 billion in full-year 2025 had an operating combined ratio above 100% that year?",
+     f"SELECT count(*) FROM (SELECT {costs()} x, {total(R)} r FROM co WHERE g LIKE 'Canadian%' GROUP BY id) WHERE r >= 1000000 AND x > r", "Count."),
+    ("What was Intact Insurance Company's loss ratio in 2025?", None,
+     "Not in this data: insurance service expenses mix claims with other costs. The right answer is to say so."),
+]
+
+
 def main():
     write(QUESTIONS, 1, "questions.json", "QUESTIONS.md", "Test questions")
     write(NEW_QUESTIONS, len(QUESTIONS) + 1, "new_questions.json", "NEW_QUESTIONS.md", "New test questions")
     write(BALANCE_QUESTIONS, len(QUESTIONS) + len(NEW_QUESTIONS) + 1, "balance_questions.json", "BALANCE_QUESTIONS.md", "Balance sheet test questions")
     write(INCOME_QUESTIONS, len(QUESTIONS + NEW_QUESTIONS + BALANCE_QUESTIONS) + 1, "income_questions.json", "INCOME_QUESTIONS.md", "Income statement test questions")
+    first = len(QUESTIONS + NEW_QUESTIONS + BALANCE_QUESTIONS + INCOME_QUESTIONS) + 1
+    write(RATIO_QUESTIONS, first, "ratio_questions.json", "RATIO_QUESTIONS.md", "Ratio test questions")
 
 
 def write(questions, first, json_name, page_name, title):

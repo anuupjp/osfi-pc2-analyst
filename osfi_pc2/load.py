@@ -14,7 +14,8 @@ from pathlib import Path
 import duckdb
 
 from .config import DB_PATH
-from .dictionary import (ASSETS, BALANCE_ROLLUPS, CURRENT, INCOME, INCOME_ROLLUPS, INCOME_ROWS, KNOWN_BREAKS, LIABILITIES, PAGE, ROLLUPS,
+from .dictionary import (AFFILIATES, ASSETS, BALANCE_ROLLUPS, CURRENT, EQUITY, INCOME, INCOME_ROLLUPS, INCOME_ROWS, INVESTED, KNOWN_BREAKS,
+                         LIABILITIES, PAGE, RATIOS, REVENUE, ROLLUPS,
                          UNBALANCED, describe, describe_balance, describe_income)
 
 # Source column position -> short name. The French columns are dropped.
@@ -133,10 +134,11 @@ def _build(con, csv_path: Path, expected_rows, check_figures, expected_quarters)
 
     lines = _build_balance_sheet(con, one)
     income = _build_income_statement(con, one)
+    ratios = _build_ratios(con, one)
 
     con.execute("CREATE TABLE load_info AS SELECT ? AS source_file, ? AS source_bytes, ? AS source_rows, ? AS kept_rows, now()::TIMESTAMP AS loaded_at",
                 [csv_path.name, csv_path.stat().st_size, n, kept])
-    return n, kept, lines, income
+    return n, kept, lines, income, ratios
 
 
 def _build_balance_sheet(con, one):
@@ -228,6 +230,86 @@ def _build_income_statement(con, one):
     return kept
 
 
+# Ratios to read with care: (ids, period or None for any, quarter ends, ratios divided by, reason)
+_TD_ERRORS = "Affected by the filing errors in Q1 2024, so don't rely on it."
+_INCOME_ERRORS, _BALANCE_ERRORS = ("1000012", "27935", "27833"), ("1000012", "27935", "27839", "27968")
+_YEAR_AFTER = ("2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31")   # their averages include the Q1 2024 balance sheet
+CAUTIONS = [
+    (_INCOME_ERRORS, "quarter", ("2024-03-31", "2024-06-30"), ("revenue",), _TD_ERRORS),
+    (_INCOME_ERRORS, "year to date", ("2024-03-31",), ("revenue",), _TD_ERRORS),
+    # The four quarters to Q1 2025 start with Q2 2024 alone, which is misstated the other way
+    (_INCOME_ERRORS, "last four quarters", ("2024-03-31", "2025-03-31"), ("revenue", "invested", "equity"), _TD_ERRORS),
+    (_BALANCE_ERRORS, "last four quarters", _YEAR_AFTER, ("invested", "equity"), _TD_ERRORS),
+]
+AFFILIATE_LIMIT = 25    # percent. In 2025 insurers are either at 22% or less, or at 49% or more.
+SMALL_REVENUE = 1000    # C$ thousands
+
+
+def _build_ratios(con, one):
+    """The ratios in dictionary.RATIOS, for each insurer and OSFI's Canadian total. Returns the number of ratios.
+
+    A line left blank counts as nil if the insurer filed that quarter. Ratios on revenue cover the quarter, the year to date and the last four
+    quarters. Yield and return on equity cover the last four quarters only, divided by the average of the five quarter-end balances.
+    """
+    con.execute("CREATE TABLE ratio_definitions (position INTEGER, ratio VARCHAR PRIMARY KEY, formula VARCHAR, source VARCHAR, divided_by VARCHAR)")
+    con.executemany("INSERT INTO ratio_definitions VALUES (?,?,?,?,?)",
+                    [(i, name, words, source, by) for i, (name, (_, by, words, source)) in enumerate(RATIOS.items(), 1)])
+    con.execute("CREATE TEMP TABLE parts (item VARCHAR, r VARCHAR, sign INTEGER)")
+    con.executemany("INSERT INTO parts VALUES (?,?,?)", [(name, r, s) for name, (rows, *_) in RATIOS.items() for r, s in rows.items()] + [("revenue", REVENUE, 1)])
+    # Year-to-date amount of each item for each filing
+    con.execute("""CREATE TEMP TABLE amounts AS SELECT f.id, f.quarter_end AS d, p.item, sum(p.sign * coalesce(x.ytd, 0)) AS ytd
+        FROM (SELECT DISTINCT id, quarter_end FROM flows) f CROSS JOIN parts p
+        LEFT JOIN flows x ON x.id = f.id AND x.quarter_end = f.quarter_end AND x.code = p.r || '01' GROUP BY ALL""")
+    con.execute("""CREATE TEMP TABLE spans AS WITH a AS (SELECT n.*, b.ytd AS before, y.ytd AS last_year, z.ytd AS same_last_year,
+            (SELECT count(*) FROM amounts k WHERE k.id = n.id AND k.item = n.item AND k.d <= n.d AND k.d > last_day(n.d - INTERVAL 12 MONTH)) AS filed
+            FROM amounts n LEFT JOIN amounts b ON b.id = n.id AND b.item = n.item AND b.d = last_day(n.d - INTERVAL 3 MONTH)
+            LEFT JOIN amounts y ON y.id = n.id AND y.item = n.item AND y.d = make_date(year(n.d) - 1, 12, 31)
+            LEFT JOIN amounts z ON z.id = n.id AND z.item = n.item AND z.d = last_day(n.d - INTERVAL 12 MONTH))
+        SELECT id, d, item, 'year to date' AS period, ytd AS amount FROM a
+        UNION ALL SELECT id, d, item, 'quarter', CASE WHEN month(d) = 3 THEN ytd ELSE ytd - before END FROM a
+        UNION ALL SELECT id, d, item, 'last four quarters', CASE WHEN filed < 4 THEN NULL WHEN month(d) = 12 THEN ytd
+            ELSE ytd + last_year - same_last_year END FROM a""")
+    listed = lambda rows: ",".join(f"'{r}{CURRENT}'" for r in rows)
+    con.execute(f"""CREATE TEMP TABLE averages AS WITH b AS (SELECT id, d.quarter_end AS d,
+            coalesce(sum(value::DECIMAL(24,4)) FILTER (code IN ({listed(INVESTED)})), 0) AS invested,
+            coalesce(sum(value::DECIMAL(24,4)) FILTER (code = '{AFFILIATES}{CURRENT}'), 0) AS affiliates,
+            coalesce(sum(value::DECIMAL(24,4)) FILTER (code = '{EQUITY}{CURRENT}'), 0) AS equity
+            FROM bs JOIN quarters d USING (quarter) GROUP BY ALL)
+        SELECT n.id, n.d, avg(b.invested) AS invested, avg(b.affiliates) AS affiliates, avg(b.equity) AS equity
+        FROM b n JOIN b ON b.id = n.id AND b.d <= n.d AND b.d >= last_day(n.d - INTERVAL 12 MONTH) GROUP BY ALL HAVING count(*) = 5""")
+    flawed = " ".join(f"WHEN id IN ({','.join(repr(i) for i in ids)}) AND period = '{period}' AND d IN ({','.join(f'DATE {q!r}' for q in ends)}) "
+                      f"AND by_what IN ({','.join(repr(b) for b in by)}) THEN '{why.replace(chr(39), chr(39) * 2)}'" for ids, period, ends, by, why in CAUTIONS)
+    con.execute(f"""CREATE TEMP TABLE worked AS WITH j AS (SELECT s.id, s.d, s.period, r.position, r.ratio, r.divided_by AS by_what, s.amount AS top,
+            CASE r.divided_by WHEN 'revenue' THEN v.amount WHEN 'invested' THEN a.invested ELSE a.equity END AS bottom,
+            100 * a.affiliates / nullif(a.affiliates + a.invested, 0) AS affiliate_share
+            FROM spans s JOIN ratio_definitions r ON r.ratio = s.item
+            JOIN spans v ON v.item = 'revenue' AND v.id = s.id AND v.d = s.d AND v.period = s.period
+            LEFT JOIN averages a ON a.id = s.id AND a.d = s.d
+            WHERE r.divided_by = 'revenue' OR s.period = 'last four quarters')
+        SELECT *, CASE {flawed}
+            WHEN by_what = 'invested' AND id <> '1000012' AND affiliate_share > {AFFILIATE_LIMIT} THEN 'Misleading: ' || round(affiliate_share)::INTEGER ||
+                '% of this insurer''s cash and investments is stakes in affiliates, which this yield leaves out.'
+            WHEN by_what = 'revenue' AND bottom < {SMALL_REVENUE} THEN 'Revenue is under C$1 million, so this ratio means little.'
+            WHEN by_what = 'revenue' AND abs(top) > 2 * bottom THEN 'Far outside the normal range, usually because the insurer writes little business.' END AS caution
+        FROM j WHERE top IS NOT NULL AND bottom > 0""")
+    common = """replace(d.quarter, ' - ', ' ') AS quarter, d.quarter_end, {}, w.period, w.ratio, round(100 * w.top::DOUBLE / w.bottom::DOUBLE, 4) AS percent,
+        w.top::DECIMAL(24,4) AS numerator_thousands, w.bottom::DECIMAL(24,4) AS denominator_thousands, w.caution
+        FROM worked w JOIN quarters d ON d.quarter_end = w.d"""
+    con.execute("CREATE TABLE company_ratios AS SELECT " + common.format("w.id AS company_id, n.latest AS company_name, p.name AS reported_name") +
+                " JOIN names n ON n.id = w.id JOIN (SELECT quarter, id, max(name) AS name FROM flows GROUP BY ALL) p ON p.id = w.id AND p.quarter = d.quarter"
+                " WHERE w.id <> '1000012' ORDER BY d.quarter_end, n.latest, w.id, w.period, w.position")
+    con.execute("CREATE TABLE industry_ratios AS SELECT " + common.format("w.id AS total_id") +
+                " WHERE w.id = '1000012' ORDER BY d.quarter_end, w.period, w.position")
+    kept = one("SELECT (SELECT count(*) FROM company_ratios) + (SELECT count(*) FROM industry_ratios)")
+    need(kept == one("SELECT count(*) FROM worked"), "Ratios were lost or repeated")
+    # IBC's net ratio must leave exactly OSFI's insurance service result
+    off = con.execute(f"""SELECT f.quarter, f.id FROM (SELECT quarter, quarter_end, id, sum(ytd) FILTER (code = '{REVENUE}01') AS revenue,
+        sum(ytd) FILTER (code = 'P922219901') AS result FROM flows GROUP BY ALL) f JOIN amounts a ON a.id = f.id AND a.d = f.quarter_end
+        AND a.item = 'Net insurance service ratio' WHERE abs(coalesce(revenue, 0) - a.ytd - coalesce(result, 0)) > 2""").fetchall()
+    need(not off, f"The net insurance service ratio doesn't agree with OSFI's insurance service result, first: {off[:3]}")
+    return kept
+
+
 def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, check_figures=CHECK_FIGURES,
          expected_quarters=EXPECTED_QUARTERS):
     """Build the database. Returns a short status line; raises LoadError if any check fails."""
@@ -247,7 +329,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     try:
         con = duckdb.connect(str(tmp))
         try:
-            n, kept, lines, income = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
+            n, kept, lines, income, ratios = _build(con, csv_path, expected_rows, check_figures, expected_quarters)
         finally:
             con.close()
         tmp.replace(db_path)
@@ -256,7 +338,7 @@ def load(csv_path, db_path=DB_PATH, force=False, expected_rows=EXPECTED_ROWS, ch
     finally:
         for p in leftovers:
             p.unlink(missing_ok=True)
-    return f"Loaded {n:,} rows, kept {kept:,} investment, {lines:,} balance sheet and {income:,} income statement rows. All checks passed."
+    return f"Loaded {n:,} rows, kept {kept:,} investment, {lines:,} balance sheet and {income:,} income statement rows, and worked out {ratios:,} ratios. All checks passed."
 
 
 def main():

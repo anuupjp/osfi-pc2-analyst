@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 from grade import grade, number_in_text  # noqa: E402
 
 from osfi_pc2 import agent  # noqa: E402
-from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, income_by_quarter, measures  # noqa: E402
+from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, income_by_quarter, measures, ratios_by_quarter  # noqa: E402
 from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
 from osfi_pc2.figures import unsupported  # noqa: E402
@@ -467,6 +467,79 @@ def test_definitions_page_is_up_to_date(con):
     assert PAGE_PATH.read_text("utf-8") == build(con), "Run python -m osfi_pc2.definitions"
 
 
+# ---- ratios
+
+@needs_db
+def test_ratio_answers_agree_with_app_database(con):
+    """The expected answers were worked out from the raw CSV by separate SQL."""
+    q = {x["id"]: x["expected"] for x in json.loads((ROOT / "evals/ratio_questions.json").read_text("utf-8"))}
+    assert list(q) == list(range(55, 65)) and q[64] == []
+    flat = lambda s: [x if isinstance(x, str) else pytest.approx(float(x), abs=0.0051) for row in run(con, s).rows for x in row]
+    ind = lambda ratio, quarter, period: flat(f"SELECT percent FROM industry_ratios WHERE ratio='{ratio}' AND quarter='{quarter}' AND period='{period}'")
+    year, four, op = "year to date", "last four quarters", "Operating combined ratio"
+    assert ind("Net insurance service ratio", "Q4 2025", year) + ind("Gross insurance service ratio", "Q4 2025", year) + ind("Reinsurance impact ratio", "Q4 2025", year) == q[55]
+    assert ind(op, "Q4 2025", year) + ind("Comprehensive combined ratio", "Q4 2025", year) == q[56]
+    co = "SELECT {} FROM company_ratios WHERE ratio='{}' AND quarter='{}' AND period='{}' AND company_name IN ({}) ORDER BY {}"
+    peers = "'Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company'"
+    assert flat(co.format("company_name, percent", op, "Q3 2026", year, peers, "percent")) == q[57]
+    assert ind("Investment yield", "Q3 2026", four) == q[58]
+    assert flat(co.format("percent", "Investment yield", "Q4 2025", four, "'Co-operators General Insurance Company','The Wawanesa Mutual Insurance Company'", "company_name")) == q[59]
+    assert flat(co.format("percent", "Investment yield", "Q4 2025", four, "'Intact Insurance Company'", "1")) == q[60]
+    assert flat(co.format("percent", "Return on equity", "Q3 2026", four, "'Definity Insurance Company'", "1")) == q[61]
+    assert ind(op, "Q3 2026", "quarter") + ind(op, "Q3 2025", "quarter") == q[62]
+    assert flat(f"SELECT count(*) FROM company_ratios WHERE ratio='{op}' AND quarter='Q4 2025' AND period='{year}' AND denominator_thousands>=1000000 AND percent>100") == q[63]
+    new = json.loads((ROOT / "evals/new_questions.json").read_text("utf-8"))[-1]
+    assert new["id"] == 34
+    assert flat(co.format("percent", op, "Q3 2026", "quarter", "'Aviva Insurance Company of Canada','Intact Insurance Company'", "company_name")) == new["expected"]
+
+
+@needs_db
+def test_ratios_hang_together(con):
+    """The parts add up, four quarters equal the sum of each quarter alone, and every caution we expect is there."""
+    add = """SELECT count(*), count(*) FILTER (abs(gross + rein - net) > 0.001 OR abs(net + gen - op) > 0.001 OR abs(op + fin - comp) > 0.001) FROM (
+        SELECT max(percent) FILTER (ratio LIKE 'Gross%') gross, max(percent) FILTER (ratio LIKE 'Reins%') rein, max(percent) FILTER (ratio LIKE 'Net insurance s%') net,
+        max(percent) FILTER (ratio LIKE 'General%') gen, max(percent) FILTER (ratio LIKE 'Operating%') op, max(percent) FILTER (ratio LIKE 'Net insurance f%') fin,
+        max(percent) FILTER (ratio LIKE 'Compre%') comp FROM company_ratios WHERE period <> 'last four quarters' OR ratio NOT IN ('Investment yield','Return on equity')
+        GROUP BY company_id, quarter, period)"""
+    n, off = con.execute(add).fetchone()
+    assert n > 2000 and off == 0
+    rolling = """SELECT count(*), count(*) FILTER (abs(s - four) > 0.01) FROM (SELECT ratio, numerator_thousands four, (SELECT sum(q.numerator_thousands) FROM industry_ratios q
+        WHERE q.period='quarter' AND q.ratio=t.ratio AND q.quarter_end<=t.quarter_end AND q.quarter_end>last_day(t.quarter_end - INTERVAL 12 MONTH)) s
+        FROM industry_ratios t WHERE period='last four quarters' AND ratio NOT IN ('Investment yield','Return on equity'))"""
+    assert con.execute(rolling).fetchone() == (84, 0)    # seven ratios, twelve quarters
+    why = lambda who, quarter, ratio, period: con.execute("SELECT caution FROM company_ratios WHERE company_name=? AND quarter=? AND ratio=? AND period=?",
+                                                          [who, quarter, ratio, period]).fetchone()[0]
+    assert "77%" in why("Intact Insurance Company", "Q4 2025", "Investment yield", "last four quarters")
+    assert why("The Wawanesa Mutual Insurance Company", "Q4 2025", "Investment yield", "last four quarters") is None
+    assert "filing errors" in why("TD Direct Insurance Inc.", "Q1 2024", "Operating combined ratio", "quarter")
+    flagged = "SELECT quarter FROM industry_ratios WHERE caution IS NOT NULL AND ratio='{}' AND period='{}' ORDER BY quarter_end"
+    get = lambda *a: [r[0] for r in con.execute(flagged.format(*a)).fetchall()]
+    assert get("Operating combined ratio", "last four quarters") == ["Q1 2024", "Q1 2025"]
+    assert get("Investment yield", "last four quarters") == ["Q1 2024", "Q2 2024", "Q3 2024", "Q4 2024", "Q1 2025"]
+    assert con.execute("SELECT count(*) FROM company_ratios WHERE caution IS NULL AND abs(percent) > 200 AND ratio NOT IN ('Investment yield','Return on equity')").fetchone()[0] == 0
+
+
+@needs_db
+def test_ratio_warnings(con):
+    s = "SELECT company_name, percent{} FROM company_ratios WHERE ratio='Investment yield' AND quarter='Q4 2025'"
+    assert "caution" in run(con, s.format("")).warning and run(con, s.format(", caution")).warning is None
+    assert run(con, s.format("") + " AND caution IS NULL").warning is None
+    assert "averaged" in run(con, "SELECT avg(percent) FROM company_ratios WHERE caution IS NULL AND quarter='Q4 2025'").warning
+    both = "SELECT quarter, percent, caution FROM industry_ratios WHERE ratio='Operating combined ratio' AND period='year to date' AND quarter IN ('Q4 2023','Q4 2025')"
+    assert "crosses Q1 2024" in run(con, both).warning
+
+
+@needs_db
+def test_ratio_table_matches_the_data(con):
+    cells = 0
+    for i in balance_choices(con):
+        for period in ("quarter", "year to date", "last four quarters"):
+            t, _ = ratios_by_quarter(con, i, period)
+            assert t.empty or t["Ratio"].is_unique
+            cells += int(t.iloc[:, 2:].notna().sum().sum())
+    assert cells == con.execute("SELECT (SELECT count(*) FROM company_ratios) + (SELECT count(*) FROM industry_ratios)").fetchone()[0]
+
+
 # ---- the app itself
 
 @needs_db
@@ -514,6 +587,20 @@ def test_app_shows_the_income_statement(monkeypatch):
     assert app.dataframe[0].value.set_index("Line").loc["Investment return", "Q3 2026"] == pytest.approx(68786.25)
     app.selectbox(key="amount").set_value("year_to_date_thousands").run()
     assert app.dataframe[0].value.set_index("Line").loc["Investment return", "Q3 2026"] == 2366864.11
+
+
+@needs_db
+def test_app_shows_the_ratios(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    app.radio(key="source").set_value("Ratios").run()
+    assert not app.exception and "filing errors" in app.warning[0].value
+    assert app.dataframe[0].value.set_index("Ratio").loc["Operating combined ratio", "Q3 2026"] == pytest.approx(93.3211)
+    app.selectbox(key="statement_entity").set_value("27906").run()
+    assert not app.exception and "stakes in affiliates" in app.warning[0].value
+    app.selectbox(key="ratio_period").set_value("quarter").run()
+    assert not app.exception and len(app.dataframe[0].value) == 7
 
 
 @needs_db

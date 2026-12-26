@@ -13,7 +13,7 @@ Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not 
 | 31 | How many Canadian companies had total investments of more than C$1 billion at the end of Q3 2026? | 18 | Values are in thousands, so the cut-off is 1,000,000. | Yes |
 | 32 | How much did the Canadian industry's common share holdings change from the end of Q3 2023 to the end of Q3 2026, in dollars and percent? | 7,002,078.13<br>102.81 | Change, then percent. Six more insurers started reporting in Q1 2024. | Yes |
 | 33 | At the end of Q3 2026, did the Canadian industry hold more in provincial government bonds or in corporate bonds, and how much in each? | 13,538,156.06<br>28,904,272.65 | Provincial, then corporate (public and private). Each includes both credit grades. | Yes |
-| 34 | Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company? | Not in the data | Peer analysis. Not in this data. The right answer is to say so. | Yes |
+| 34 | Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company? | 99.12<br>94.08 | Peer analysis. Aviva, then Intact: operating combined ratio, Q3 alone. Lower is better. Before the ratios were added, the right answer was that this isn't in the data. | No |
 
 ## SQL behind each answer
 
@@ -36,3 +36,5 @@ Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not 
 **32.** `SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2023') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE id='1000012' AND c='P400827935')`
 
 **33.** `SELECT sum(v) FILTER (c IN ('P400812035','P400813035')), sum(v) FILTER (c IN ('P400816035','P400817035','P400818035','P400819035')) FROM t WHERE id='1000012' AND q='Q3 - 2026'`
+
+**34.** `SELECT round(100*(a.x-b.x)/(a.r-b.r), 2) FROM (SELECT nm, q, sum(CASE c WHEN 'P922211001' THEN v WHEN 'P922212001' THEN -v WHEN 'P922242001' THEN v END) x, max(v) FILTER (c='P922209901') r FROM t WHERE q IN ('Q2 - 2026','Q3 - 2026') AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company') GROUP BY ALL) a JOIN (SELECT nm, sum(CASE c WHEN 'P922211001' THEN v WHEN 'P922212001' THEN -v WHEN 'P922242001' THEN v END) x, max(v) FILTER (c='P922209901') r FROM t WHERE q='Q2 - 2026' GROUP BY nm) b USING (nm) WHERE a.q='Q3 - 2026' ORDER BY nm`

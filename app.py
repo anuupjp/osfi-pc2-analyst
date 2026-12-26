@@ -8,8 +8,9 @@ import pandas as pd
 import streamlit as st
 
 from osfi_pc2.agent import ask
-from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, earlier_names, income_by_quarter, measures
+from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, earlier_names, income_by_quarter, measures, ratios_by_quarter
 from osfi_pc2.config import DB_PATH, DEFAULT_MODEL, PRICES, ROW_CAP
+from osfi_pc2.dictionary import IBC_PAPER, PERIODS
 from osfi_pc2.query import connect
 
 NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6"}
@@ -17,15 +18,15 @@ NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "So
 st.set_page_config(page_title="OSFI PC2 Analyst (unofficial)", page_icon="📊", layout="wide")
 st.title("OSFI PC2 Analyst")
 st.caption("Unofficial. Public OSFI data from return PC2, Q1 2023 to Q3 2026: investments (page 40.08), and balance sheets "
-           "and income statements of Canadian insurers (pages 92.10 to 92.42). Not affiliated with OSFI.")
+           "and income statements of Canadian insurers (pages 92.10 to 92.42), with ratios worked out from them. Not affiliated with OSFI.")
 
 
 def is_current():
-    """False for a missing database, or one built before the app covered income statements."""
+    """False for a missing database, or one built before the app covered ratios."""
     if not DB_PATH.exists():
         return False
     with closing(connect()) as con:
-        return bool(con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'company_income_statement'").fetchone()[0])
+        return bool(con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'company_ratios'").fetchone()[0])
 
 
 if not is_current():
@@ -47,7 +48,7 @@ ask_tab, table_tab = st.tabs(["Ask a question", "All quarters table"])
 
 with table_tab:
     st.write("Every line for one company or the whole industry, by quarter. This doesn't use Claude, so it's free.")
-    source = st.radio("Table", ["Investments", "Balance sheet", "Income statement"], horizontal=True, key="source")
+    source = st.radio("Table", ["Investments", "Balance sheet", "Income statement", "Ratios"], horizontal=True, key="source")
     statement = source != "Investments"
     left, right = st.columns(2)
     # Opened and closed on each run, because an open connection would stop the data being reloaded
@@ -58,6 +59,10 @@ with table_tab:
             amounts = {"quarter_only_thousands": "Each quarter alone", "year_to_date_thousands": "Year to date, as OSFI reports it"}
             amount = right.selectbox("Period", list(amounts), format_func=amounts.get, key="amount")
             table, file_name = income_by_quarter(data, entity, amount), f"pc2_income_{entity}_{amount.removesuffix('_thousands')}.csv"
+        elif source == "Ratios":
+            period = right.selectbox("Period", list(PERIODS), index=2, format_func=PERIODS.get, key="ratio_period")
+            table, cautions = ratios_by_quarter(data, entity, period)
+            file_name = f"pc2_ratios_{entity}_{period.replace(' ', '_')}.csv"
         elif statement:
             table, file_name = balance_by_quarter(data, entity), f"pc2_balance_sheet_{entity}.csv"
         else:
@@ -66,17 +71,22 @@ with table_tab:
             table, file_name = by_quarter(data, entity, column), f"pc2_investments_{entity}_column_{column}.csv"
         old = earlier_names(data, entity)
     quarters = [c for c in table.columns if c[0] == "Q"]
-    st.caption("C$ thousands. None means nothing was reported, which isn't the same as zero. "
-               + ("Canadian insurers only. Each insurer is shown on its own, without consolidating its subsidiaries, so its investments "
-                  "can differ from the Investments table." if statement else
-                  "Memo lines are already included in the lines above, so don't add them. "
-                  "Federal government bonds may include those of other OECD countries."))
+    if source == "Ratios":
+        st.caption("Percent. Worked out by this app from the balance sheet and income statement, not published by OSFI. The insurance ratios follow the "
+                   f"[Insurance Bureau of Canada's 2025 proposal]({IBC_PAPER}). Below 100% is a profit on that measure. They usually differ from the "
+                   "ratios insurers publish. Yield and return on equity need five quarter-end balances, so they start in Q1 2024 and only cover four quarters.")
+    else:
+        st.caption("C$ thousands. None means nothing was reported, which isn't the same as zero. "
+                   + ("Canadian insurers only. Each insurer is shown on its own, without consolidating its subsidiaries, so its investments "
+                      "can differ from the Investments table." if statement else
+                      "Memo lines are already included in the lines above, so don't add them. "
+                      "Federal government bonds may include those of other OECD countries."))
     if source == "Income statement":
         st.caption("Each quarter alone is worked out by this app: the year to date less the quarter before. None can also mean there was no "
                    "earlier filing to subtract. The type says whether a line is added to or subtracted from its total.")
-    st.dataframe(table, hide_index=True, height="content", alt=f"{source} of {names[entity]} by line and quarter",
-                 column_config={"Line": st.column_config.TextColumn(pinned=True),
-                                **{q: st.column_config.NumberColumn(format="localized") for q in quarters}})
+    st.dataframe(table, hide_index=True, height="content", alt=f"{source} of {names[entity]} by quarter",
+                 column_config={"Ratio" if source == "Ratios" else "Line": st.column_config.TextColumn(pinned=True),
+                                **{q: st.column_config.NumberColumn(format="%.1f%%" if source == "Ratios" else "localized") for q in quarters}})
     st.download_button("Download as CSV", table.to_csv(index=False).encode("utf-8-sig"),
                        file_name, "text/csv", on_click="ignore")
     if old:
@@ -84,6 +94,8 @@ with table_tab:
     if statement and entity == "1000012":
         st.info("OSFI's total is the sum of the companies, so a subsidiary can be counted both on its own and inside its parent. "
                 "TD and RBC insurers only appear from Q1 2024.")
+    if source == "Ratios" and cautions:
+        st.warning("Read these with care:\n\n" + "\n".join(f"- {why} ({which}: {when})".replace("$", "\\$") for why, which, when in cautions))
     if source == "Income statement" and entity in ("1000012", "27935", "27833"):
         st.warning("Q1 2024 has filing errors. TD Direct repeats Security National's figures and TD General repeats its revenue and insurance expenses, "
                    "which overstates OSFI's total. Q2 2024 alone is misstated the other way. The year to date from Q2 2024 on is fine.")

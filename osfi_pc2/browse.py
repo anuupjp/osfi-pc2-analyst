@@ -48,6 +48,16 @@ def income_by_quarter(con, entity, amount="quarter_only_thousands"):
         FROM {table} t JOIN income_statement_lines l USING (code) WHERE {key} = ? GROUP BY 1, 2, 3, code ORDER BY code""", [entity]).df()
 
 
+def ratios_by_quarter(con, entity, period="last four quarters"):
+    """(table, cautions): percentages with one row per ratio and one column per quarter, and [(caution, ratios, quarters)] for those to read with care."""
+    table, key = ("industry_ratios", "total_id") if entity == CANADIAN else ("company_ratios", "company_id")
+    rows = con.execute(f"""SELECT r.ratio AS "Ratio", r.formula AS "Formula", {_picks(con, "percent")} FROM ratio_definitions r
+        JOIN {table} t USING (ratio) WHERE t.{key} = ? AND t.period = ? GROUP BY 1, 2, r.position ORDER BY r.position""", [entity, period]).df()
+    cautions = con.execute(f"""SELECT caution, string_agg(DISTINCT ratio, ', ' ORDER BY ratio), string_agg(DISTINCT quarter, ', ' ORDER BY quarter)
+        FROM {table} WHERE {key} = ? AND period = ? AND caution IS NOT NULL GROUP BY 1 ORDER BY min(quarter_end)""", [entity, period]).fetchall()
+    return rows, cautions
+
+
 def _picks(con, amount="value_thousands"):
     quarters = [r[0] for r in con.execute("SELECT DISTINCT quarter, quarter_end FROM industry_totals ORDER BY quarter_end").fetchall()]
     return ", ".join(f"max(t.{amount}) FILTER (t.quarter = '{q}')::DOUBLE AS \"{q}\"" for q in quarters)

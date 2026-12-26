@@ -11,9 +11,11 @@ from .config import DB_PATH, QUERY_TIMEOUT_S, ROW_CAP
 
 TABLES = {"company_investments", "industry_totals", "line_items",
           "company_balance_sheet", "industry_balance_sheet", "balance_sheet_lines",
-          "company_income_statement", "industry_income_statement", "income_statement_lines"}
+          "company_income_statement", "industry_income_statement", "income_statement_lines",
+          "company_ratios", "industry_ratios", "ratio_definitions"}
 BALANCE = {"company_balance_sheet", "industry_balance_sheet"}
 INCOME = {"company_income_statement", "industry_income_statement"}
+RATIOS = {"company_ratios", "industry_ratios"}
 TABLE_FUNCTIONS = {"unnest", "range", "generate_series"}
 
 SUM_WARNING = ("This query adds up company figures. On page 40.08 the Canadian companies add up to more than OSFI's "
@@ -32,6 +34,9 @@ INCOME_2024_WARNING = ("The Q1 2024 income statements have filing errors, which 
                        "Q2 2024 on its own is misstated the other way, because Q1 is subtracted. Year-to-date figures from Q2 2024 on are not affected.")
 YTD_WARNING = ("Year-to-date figures already include the earlier quarters of that year, so never add them across quarters. "
                "Add quarter_only_thousands instead, or use the Q4 year-to-date figure for a full year.")
+
+CAUTION_WARNING = ("This query left out the caution column, which marks ratios that mislead. Select it, or filter on caution IS NULL and say so, before you answer.")
+RATIO_SUM_WARNING = "Ratios can't be added up or averaged across companies or quarters. Divide the sum of the numerators by the sum of the denominators, or use industry_ratios."
 
 # Breaks in the industry's figures. Each matters when a result compares a quarter before it with one on or after it.
 NEW_FILERS_BREAK = ("This comparison crosses Q1 2024, when six TD and RBC insurers start reporting, so part of any rise comes from more companies "
@@ -116,7 +121,13 @@ def _warning(nodes, rows):
         funcs = {str(n.get("function_name", "")).lower() for n in nodes}
         if "year_to_date_thousands" in cols and funcs & {"sum", "avg"} and sum(bool(re.fullmatch(r"q[1-4] 20\d\d", s)) for s in seen) != 1:
             out.append(YTD_WARNING)
-    if tables & {"industry_totals", "industry_balance_sheet", "industry_income_statement"} and not ("1000013" in seen and "1000012" not in seen):
+    if tables & RATIOS:
+        cols = {n["column_names"][-1].lower() for n in nodes if n.get("column_names")}
+        if "percent" in cols and "caution" not in cols:
+            out.append(CAUTION_WARNING)
+        if "percent" in cols and {str(n.get("function_name", "")).lower() for n in nodes} & {"sum", "avg"}:
+            out.append(RATIO_SUM_WARNING)
+    if tables & {"industry_totals", "industry_balance_sheet", "industry_income_statement", "industry_ratios"} and not ("1000013" in seen and "1000012" not in seen):
         ends = {_quarter_end(s) for s in seen} - {None}
         if ends and min(ends) < "2024-03-31" <= max(ends):
             out.append(NEW_FILERS_BREAK)
