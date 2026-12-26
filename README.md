@@ -45,7 +45,8 @@ A second tab shows every line by quarter for any company or the whole industry. 
 year earlier. Neither uses Claude, so they cost nothing.
 Not affiliated with or endorsed by OSFI.
 
-**[Try it in your browser](https://osfi-pc2-analyst.streamlit.app/)**. The ready-made answers and the two tables are free and need no sign-in. Asking your own questions needs your own Anthropic API key.
+**[Try it in your browser](https://osfi-pc2-analyst.streamlit.app/)**. The ready-made answers and the two tables are free and need no sign-in. You can also ask a few questions of your own for free, while
+the day's free questions last. After that, asking needs your own Anthropic API key.
 The app sleeps when nobody has used it for a while, so it may need a minute to wake up.
 
 ![The All quarters table, with the Canadian industry's investments by line and quarter](docs/all-quarters.png)
