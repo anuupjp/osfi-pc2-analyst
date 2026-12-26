@@ -8,9 +8,10 @@ import pandas as pd
 import streamlit as st
 
 from osfi_pc2.agent import ask
-from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, earlier_names, income_by_quarter, measures, ratios_by_quarter
+from osfi_pc2.browse import (HIGH_IS_FIRST, balance_by_quarter, balance_choices, by_quarter, choices, compare_choices, compare_insurers,
+                             earlier_names, income_by_quarter, measures, ratios_by_quarter)
 from osfi_pc2.config import DB_PATH, DEFAULT_MODEL, PRICES, ROW_CAP
-from osfi_pc2.dictionary import IBC_PAPER, PERIODS
+from osfi_pc2.dictionary import IBC_PAPER, PERIODS, RATIOS
 from osfi_pc2.query import connect
 
 NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6"}
@@ -44,7 +45,7 @@ with st.sidebar:
         key = st.text_input("Anthropic API key", type="password", help="Kept in memory for this session only. Never saved.")
     st.caption("Questions are billed to your Anthropic account.")
 
-ask_tab, table_tab = st.tabs(["Ask a question", "All quarters table"])
+ask_tab, table_tab, compare_tab = st.tabs(["Ask a question", "All quarters table", "Compare insurers"])
 
 with table_tab:
     st.write("Every line for one company or the whole industry, by quarter. This doesn't use Claude, so it's free.")
@@ -105,6 +106,61 @@ with table_tab:
     if not statement and entity == "1000012":
         st.info("Two breaks to know about: TD and RBC insurers only appear from Q1 2024, and in Q4 2025 OSFI's total falls "
                 "while the companies' own figures rise. OSFI's file doesn't explain the second one.")
+
+with compare_tab:
+    st.write("Canadian insurers ranked side by side on one ratio. This doesn't use Claude, so it's free.")
+    one, two, three = st.columns(3)
+    ratio = one.selectbox("Ratio", list(RATIOS), index=list(RATIOS).index("Operating combined ratio"), key="compare_ratio")
+    high_first = ratio in HIGH_IS_FIRST
+    # Yield and return on equity exist for four quarters only
+    spans = ["last four quarters"] if high_first else list(PERIODS)
+    span = two.selectbox("Period", spans, index=len(spans) - 1, format_func=PERIODS.get, key="compare_period_four" if high_first else "compare_period")
+    with closing(connect()) as data:
+        ends, insurers = compare_choices(data, ratio, span)
+        end = three.selectbox("Quarter", ends, key=f"compare_quarter_{high_first}_{span}")
+        wide, narrow = st.columns([2, 1])
+        picked = wide.multiselect("Insurers", list(insurers), format_func=insurers.get, placeholder="All insurers", key="compare_insurers")
+        sizes = {0: "Any size", 100_000: "C$100 million or more", 500_000: "C$500 million or more", 1_000_000: "C$1 billion or more"}
+        size = narrow.selectbox("Revenue in the period", list(sizes), index=1, format_func=sizes.get, key="compare_size",
+                                disabled=bool(picked), help="Not used when you pick insurers.")
+        peers, industry, hidden = compare_insurers(data, ratio, end, span, picked, size)
+    first = "Highest first." if high_first else "Lowest first, because this ratio is a cost."
+    st.caption(f"{ratio} = {RATIOS[ratio][2][0].lower() + RATIOS[ratio][2][1:]}. {first} Worked out by this app, not published by OSFI, so it can differ from an "
+               "insurer's own figure. Each insurer is shown on its own, so a parent and its subsidiary can both appear.")
+    if industry:
+        now, before, why, why_before = industry
+        change = None if before is None or why or why_before else f"{now - before:+.1f} points from a year earlier"
+        st.metric("Canadian industry (OSFI total)", f"{now:.1f}%", change, delta_color="normal" if high_first else "inverse")
+        if why:
+            st.warning("Canadian industry: " + why)
+    if peers.empty:
+        st.info("No insurer matches. Try a smaller size or another quarter.")
+    else:
+        percent = st.column_config.NumberColumn(format="%.1f%%")
+        money = st.column_config.NumberColumn(format="localized")
+        amounts = [c for c in peers.columns if "C$" in c]
+        st.dataframe(peers.drop(columns="company_id").fillna({"Warning": ""}).round(dict.fromkeys(amounts, 0)), hide_index=True, height="content" if len(peers) <= 20 else 740,
+                     alt=f"{ratio} by insurer, {end}, {span}",
+                     column_config={"Insurer": st.column_config.TextColumn(pinned=True), "Ratio": percent, "Year earlier": percent,
+                                    "Change (points)": st.column_config.NumberColumn(format="%+.1f"),
+                                    **dict.fromkeys(amounts, money)})
+        st.download_button("Download as CSV", peers.to_csv(index=False).encode("utf-8-sig"), f"pc2_compare_{ratio}_{end}_{span}.csv".replace(" ", "_").lower(),
+                           "text/csv", on_click="ignore", key="compare_download")
+    notes = []
+    if hidden:
+        notes.append(f"{hidden} smaller insurers are hidden by the revenue filter.")
+    missing = [insurers[i] for i in picked if i not in set(peers["company_id"])]
+    if missing:
+        notes.append("No figure for this quarter: " + ", ".join(missing) + ".")
+    if peers["Warning"].notna().any():
+        notes.append("Insurers with a warning are listed last and not ranked.")
+    if peers["Change (points)"].isna().any():
+        notes.append("None under change means there is no figure a year earlier, or one of the two has a warning.")
+    if notes:
+        st.info(" ".join(notes))
+    flagged = peers[peers["Warning"].notna()]
+    if len(flagged):
+        st.warning("Not ranked:\n\n" + "\n".join(f"- {n}: {w}".replace("$", "\\$") for n, w in zip(flagged["Insurer"], flagged["Warning"])))
 
 with ask_tab:
     with st.form("ask"):

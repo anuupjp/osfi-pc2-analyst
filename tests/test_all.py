@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 from grade import grade, number_in_text  # noqa: E402
 
 from osfi_pc2 import agent  # noqa: E402
-from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, income_by_quarter, measures, ratios_by_quarter  # noqa: E402
+from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, compare_choices, compare_insurers, income_by_quarter, measures, ratios_by_quarter  # noqa: E402
 from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
 from osfi_pc2.figures import unsupported  # noqa: E402
@@ -550,6 +550,32 @@ def test_ratio_table_matches_the_data(con):
     assert cells == con.execute("SELECT (SELECT count(*) FROM company_ratios) + (SELECT count(*) FROM industry_ratios)").fetchone()[0]
 
 
+@needs_db
+def test_comparison_matches_the_ratios(con):
+    op, year = "Operating combined ratio", "year to date"
+    peers = {"27896": 96.07, "27906": 91.59, "27990": 100.53}
+    t, industry, hidden = compare_insurers(con, op, "Q3 2026", year, list(peers), 10**9)      # picked insurers ignore the size filter
+    assert list(t["company_id"]) == ["27906", "27896", "27990"] and list(t["Rank"]) == [1, 2, 3] and hidden == 0
+    assert [round(x, 2) for x in t["Ratio"]] == [91.59, 96.07, 100.53]
+    assert industry[0] == pytest.approx(94.9, abs=0.06) and industry[2] is None
+    everyone, _, none = compare_insurers(con, op, "Q4 2025", year)
+    big, _, hidden = compare_insurers(con, op, "Q4 2025", year, min_revenue=1_000_000)
+    assert none == 0 and len(big) == 16 and hidden == len(everyone) - 16 and big["Revenue (C$ millions)"].min() >= 1000
+    # Yield: highest first, and insurers with a warning come last without a rank or a change
+    t, _, _ = compare_insurers(con, "Investment yield", "Q4 2025", "last four quarters")
+    ok, flagged = t[t["Warning"].isna()], t[t["Warning"].notna()]
+    assert ok["Ratio"].is_monotonic_decreasing and ok["Rank"].iloc[0] == 1 and "27906" in set(flagged["company_id"])
+    assert flagged["Rank"].isna().all() and flagged["Change (points)"].isna().all() and t["Warning"].notna().is_monotonic_increasing
+    # Every ratio, period and quarter lists every insurer exactly once
+    seen = 0
+    for ratio, period in con.execute("SELECT DISTINCT ratio, period FROM company_ratios").fetchall():
+        for q in compare_choices(con, ratio, period)[0]:
+            t, _, _ = compare_insurers(con, ratio, q, period)
+            assert t["company_id"].is_unique
+            seen += len(t)
+    assert seen == con.execute("SELECT count(*) FROM company_ratios").fetchone()[0]
+
+
 # ---- the app itself
 
 @needs_db
@@ -611,6 +637,26 @@ def test_app_shows_the_ratios(monkeypatch):
     assert not app.exception and "stakes in affiliates" in app.warning[0].value
     app.selectbox(key="ratio_period").set_value("quarter").run()
     assert not app.exception and len(app.dataframe[0].value) == 7
+
+
+@needs_db
+def test_app_compares_insurers(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    table = lambda: app.tabs[2].dataframe[0].value
+    assert not app.exception and app.tabs[2].metric[0].value == "93.3%"
+    assert table()["Ratio"].is_monotonic_increasing and table()["Revenue (C$ millions)"].min() >= 100
+    app.multiselect(key="compare_insurers").set_value(["27906", "27990"]).run()
+    assert not app.exception and list(table()["Insurer"]) == ["Intact Insurance Company", "The Wawanesa Mutual Insurance Company"]
+    app.selectbox(key="compare_ratio").set_value("Investment yield").run()
+    assert not app.exception and "stakes in affiliates" in table()["Warning"].iloc[1]
+    assert "Intact Insurance Company: Misleading" in app.tabs[2].warning[0].value
+    assert all(x == round(x) for x in table()["Average balance (C$ millions)"])
+    app.selectbox(key="compare_ratio").set_value("Gross insurance service ratio").run()
+    app.selectbox(key="compare_period").set_value("quarter").run()
+    app.selectbox(key="compare_quarter_False_quarter").set_value("Q1 2024").run()
+    assert not app.exception and "filing errors" in app.tabs[2].warning[0].value
 
 
 @needs_db

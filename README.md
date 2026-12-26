@@ -39,7 +39,8 @@ From the two statements the app also works out nine **ratios** for each insurer 
 net insurance service ratio and the operating combined ratio, plus an investment yield and a return on equity. OSFI doesn't publish these. The formulas
 are in [DEFINITIONS.md](DEFINITIONS.md#ratios).
 
-A second tab shows every line by quarter for any company or the whole industry, without using Claude.
+A second tab shows every line by quarter for any company or the whole industry. A third ranks insurers side by side on one ratio, with the change from a
+year earlier. Neither uses Claude, so they cost nothing.
 Not affiliated with or endorsed by OSFI.
 
 ![The All quarters table, with the Canadian industry's investments by line and quarter](docs/all-quarters.png)

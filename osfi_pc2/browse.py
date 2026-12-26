@@ -58,6 +58,47 @@ def ratios_by_quarter(con, entity, period="last four quarters"):
     return rows, cautions
 
 
+HIGH_IS_FIRST = ("Investment yield", "Return on equity")     # the other ratios are costs, so the lowest comes first
+
+
+def compare_choices(con, ratio, period):
+    """(quarters, newest first, {id: name}) that have this ratio for this period."""
+    where = "FROM company_ratios WHERE ratio = ? AND period = ?"
+    quarters = [r[0] for r in con.execute(f"SELECT quarter {where} GROUP BY 1 ORDER BY max(quarter_end) DESC", [ratio, period]).fetchall()]
+    return quarters, dict(con.execute(f"SELECT DISTINCT company_id, company_name {where} ORDER BY 2", [ratio, period]).fetchall())
+
+
+def compare_insurers(con, ratio, quarter, period, ids=(), min_revenue=0):
+    """(table, industry, hidden): insurers ranked on one ratio, best or lowest cost first.
+
+    ids picks the insurers and overrides min_revenue (C$ thousands). An insurer with a caution is listed last without a rank. A change is left
+    blank if either year has a caution. industry is (percent, percent a year earlier, caution, caution a year earlier), or None.
+    hidden counts insurers left out by min_revenue.
+    """
+    order = "DESC" if ratio in HIGH_IS_FIRST else "ASC"
+    rows = con.execute(f"""WITH t AS (SELECT n.company_id, n.company_name, n.percent, n.caution, n.denominator_thousands AS bottom,
+                r.denominator_thousands AS revenue, b.percent AS before, b.caution AS caution_before
+            FROM company_ratios n
+            LEFT JOIN company_ratios r ON r.company_id = n.company_id AND r.quarter = n.quarter AND r.period = n.period AND r.ratio = 'Operating combined ratio'
+            LEFT JOIN company_ratios b ON b.company_id = n.company_id AND b.period = n.period AND b.ratio = n.ratio
+                AND b.quarter_end = last_day(n.quarter_end - INTERVAL 12 MONTH)
+            WHERE n.ratio = ? AND n.quarter = ? AND n.period = ?)
+        SELECT company_id, CASE WHEN caution IS NULL THEN rank() OVER (PARTITION BY caution IS NULL ORDER BY percent {order}) END AS "Rank",
+            company_name AS "Insurer", percent AS "Ratio", before AS "Year earlier",
+            CASE WHEN caution IS NULL AND caution_before IS NULL THEN percent - before END AS "Change (points)",
+            revenue::DOUBLE / 1000 AS "Revenue (C$ millions)", bottom::DOUBLE / 1000 AS "Average balance (C$ millions)", caution AS "Warning"
+        FROM t WHERE CASE WHEN len(?::VARCHAR[]) > 0 THEN list_contains(?::VARCHAR[], company_id) ELSE coalesce(revenue, 0) >= ? END
+        ORDER BY caution IS NOT NULL, percent {order}, company_name""", [ratio, quarter, period, list(ids), list(ids), min_revenue]).df()
+    rows["Rank"] = rows["Rank"].astype("Int64")
+    if ratio not in HIGH_IS_FIRST:
+        rows = rows.drop(columns="Average balance (C$ millions)")
+    industry = con.execute("""SELECT n.percent, b.percent, n.caution, b.caution FROM industry_ratios n LEFT JOIN industry_ratios b ON b.ratio = n.ratio
+        AND b.period = n.period AND b.quarter_end = last_day(n.quarter_end - INTERVAL 12 MONTH) WHERE n.ratio = ? AND n.quarter = ? AND n.period = ?""",
+                           [ratio, quarter, period]).fetchone()
+    every = con.execute("SELECT count(*) FROM company_ratios WHERE ratio = ? AND quarter = ? AND period = ?", [ratio, quarter, period]).fetchone()[0]
+    return rows, industry, 0 if ids else every - len(rows)
+
+
 def _picks(con, amount="value_thousands"):
     quarters = [r[0] for r in con.execute("SELECT DISTINCT quarter, quarter_end FROM industry_totals ORDER BY quarter_end").fetchall()]
     return ", ".join(f"max(t.{amount}) FILTER (t.quarter = '{q}')::DOUBLE AS \"{q}\"" for q in quarters)
