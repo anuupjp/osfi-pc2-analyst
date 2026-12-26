@@ -47,21 +47,20 @@ Not affiliated with or endorsed by OSFI.
 
 ## Set up
 
-Needs Python 3.12 and about 2 GB of free disk space while the data loads.
+Needs Python 3.12. The prepared data is included (`published/pc2.duckdb`, 5.5 MB), so there is nothing to download.
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m osfi_pc2.fetch
 .venv\Scripts\python -m streamlit run app.py
 ```
 
-`fetch` downloads OSFI's full PC2 file (about 1.2 GB) from the
+To build the data yourself from OSFI's file, which needs about 2 GB of free disk space, run `python -m osfi_pc2.fetch`. It downloads OSFI's full PC2 file (about 1.2 GB) from the
 [Open Government portal](https://open.canada.ca/data/en/dataset/4c6c515f-7c44-4bb6-ab56-c5f79f75f705), compares it with the portal's checksum, loads the pages
 listed above and deletes the CSV. An interrupted download carries on where it stopped. Add `--check` to see only whether there is a newer file.
 If you already have the CSV, use `python -m osfi_pc2.load "path\to\the\PC2 CSV"` instead. Add `--force` to replace data you loaded before.
 
-Both stop if OSFI has published a newer file, so that new quarters are checked before they are used.
+The app then uses your copy, in `data/`. Both stop if OSFI has published a newer file, so that new quarters are checked before they are used.
 
 To open the app on a phone on the same home Wi-Fi, start it this way and open the "Network URL" it prints. Everyone on that network can then open it too,
 so use it only on a network you trust.
@@ -238,6 +237,14 @@ finished. Nothing in this app was changed between writing them and running them,
   has since been changed to avoid these, so the ten questions no longer count as new. The scores above are from before that change.
 - Ten questions is a small sample, and they were drafted by the same assistant that helped build this app, then approved by the author.
 
+## Web version
+
+`web/streamlit_app.py` starts the version for [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud). It reads the
+included data and ignores any API key set on the server, so visitors use their own key to ask questions. The two tables need no key.
+After loading a new quarter, copy `data/pc2.duckdb` to `published/pc2.duckdb`. A test checks that the two hold the same data.
+
 ## Credit
 
 Adapted from [awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps) by Shubham Saboo, Apache-2.0. See `NOTICE` for what changed.
+
+Contains information licensed under the [Open Government Licence - Canada](https://open.canada.ca/en/open-government-licence-canada).

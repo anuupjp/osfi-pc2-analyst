@@ -14,13 +14,13 @@ from grade import grade, number_in_text  # noqa: E402
 
 from osfi_pc2 import agent  # noqa: E402
 from osfi_pc2.browse import balance_by_quarter, balance_choices, by_quarter, choices, compare_choices, compare_insurers, income_by_quarter, measures, ratios_by_quarter  # noqa: E402
-from osfi_pc2.config import DB_PATH, ROW_CAP  # noqa: E402
+from osfi_pc2.config import DB_PATH, PUBLISHED_PATH, ROW_CAP, data_path  # noqa: E402
 from osfi_pc2.dictionary import describe  # noqa: E402
 from osfi_pc2.figures import unsupported  # noqa: E402
 from osfi_pc2.load import LoadError, load, quarter_end  # noqa: E402
 from osfi_pc2.query import QueryError, connect, run  # noqa: E402
 
-needs_db = pytest.mark.skipif(not DB_PATH.exists(), reason="load the OSFI CSV first")
+needs_db = pytest.mark.skipif(not data_path().exists(), reason="load the OSFI CSV first")
 
 HEADER = ["Fiscal Year/Année fiscale", "Fiscal Quarter", "Trimestre fiscal", "Id", "Total P&C Companies/FIs",
           "Total Sociétés", "Industry Group", "Groupe Sectoriel", "Return/Relevé", "Return Title", "Titre du relevé",
@@ -467,6 +467,22 @@ def test_definitions_page_is_up_to_date(con):
     assert PAGE_PATH.read_text("utf-8") == build(con), "Run python -m osfi_pc2.definitions"
 
 
+# ---- the published copy of the data
+
+def test_published_data_is_the_checked_file():
+    from osfi_pc2.load import CHECKED_MD5
+    con = connect(PUBLISHED_PATH)
+    assert con.execute("SELECT source_md5 FROM load_info").fetchone()[0] == CHECKED_MD5
+    if not DB_PATH.exists():
+        return
+    mine = connect(DB_PATH)
+    tables = "SELECT table_name FROM information_schema.tables WHERE table_name <> 'load_info' ORDER BY 1"
+    assert mine.execute(tables).fetchall() == con.execute(tables).fetchall()
+    for (t,) in mine.execute(tables).fetchall():
+        total = f"SELECT count(*), sum(hash(t)::HUGEINT) FROM {t} t"
+        assert mine.execute(total).fetchone() == con.execute(total).fetchone(), f"{t} differs. Copy data/pc2.duckdb to published/pc2.duckdb"
+
+
 # ---- download, from a small web server on this computer
 
 @pytest.fixture
@@ -745,13 +761,28 @@ def test_app_asks_for_a_reload_when_the_data_is_old(monkeypatch, tmp_path):
     import duckdb
     from streamlit.testing.v1 import AppTest
 
-    from osfi_pc2 import config, query
+    from osfi_pc2 import config
     old = tmp_path / "old.duckdb"
     duckdb.connect(str(old)).close()
     monkeypatch.setattr(config, "DB_PATH", old)
-    monkeypatch.setattr(query.connect, "__defaults__", (old,))
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
     assert not app.exception and "older version" in app.error[0].value
+
+
+def test_app_web_version(monkeypatch):
+    """It uses the published data and never a key set on the server."""
+    from streamlit.testing.v1 import AppTest
+
+    from osfi_pc2 import config
+    monkeypatch.setenv("OSFI_PC2_WEB", "1")      # also makes pytest undo what the starting file sets
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setattr(config, "DB_PATH", ROOT / "missing.duckdb")
+    app = AppTest.from_file(str(ROOT / "web" / "streamlit_app.py"), default_timeout=30).run()
+    assert not app.exception and not app.sidebar.success and app.sidebar.text_input[0].value == ""
+    assert app.tabs[2].metric[0].value == "93.3%"
+    app.text_area[0].set_value("Total investments?")
+    app.button[0].click().run()
+    assert "API key" in app.warning[0].value
 
 
 @needs_db

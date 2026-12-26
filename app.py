@@ -10,7 +10,7 @@ import streamlit as st
 from osfi_pc2.agent import ask
 from osfi_pc2.browse import (HIGH_IS_FIRST, balance_by_quarter, balance_choices, by_quarter, choices, compare_choices, compare_insurers,
                              earlier_names, income_by_quarter, measures, ratios_by_quarter)
-from osfi_pc2.config import DB_PATH, DEFAULT_MODEL, PRICES, ROW_CAP
+from osfi_pc2.config import DEFAULT_MODEL, PRICES, ROW_CAP, data_path, is_web
 from osfi_pc2.dictionary import IBC_PAPER, PERIODS, RATIOS
 from osfi_pc2.query import connect
 
@@ -19,12 +19,13 @@ NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "So
 st.set_page_config(page_title="OSFI PC2 Analyst (unofficial)", page_icon="📊", layout="wide")
 st.title("OSFI PC2 Analyst")
 st.caption("Unofficial. Public OSFI data from return PC2, Q1 2023 to Q3 2026: investments (page 40.08), and balance sheets "
-           "and income statements of Canadian insurers (pages 92.10 to 92.42), with ratios worked out from them. Not affiliated with OSFI.")
+           "and income statements of Canadian insurers (pages 92.10 to 92.42), with ratios worked out from them. Not affiliated with OSFI. "
+           "Contains information licensed under the [Open Government Licence - Canada](https://open.canada.ca/en/open-government-licence-canada).")
 
 
 def is_current():
     """False for a missing database, or one built before the app covered ratios."""
-    if not DB_PATH.exists():
+    if not data_path().exists():
         return False
     with closing(connect()) as con:
         return bool(con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'company_ratios'").fetchone()[0])
@@ -40,12 +41,15 @@ if not is_current():
 with st.sidebar:
     models = list(PRICES)
     model = st.selectbox("Claude model", models, index=models.index(DEFAULT_MODEL), format_func=NAMES.get)
-    key = os.environ.get("ANTHROPIC_API_KEY")
+    key = None if is_web() else os.environ.get("ANTHROPIC_API_KEY")     # a key on the web server would let visitors spend its owner's money
     if key:
         st.success("Using the API key set on this computer.")
     else:
         key = st.text_input("Anthropic API key", type="password", help="Kept in memory for this session only. Never saved.")
     st.caption("Questions are billed to your Anthropic account.")
+    if is_web():
+        st.caption("Only the Ask a question tab needs a key. The two tables are free. Your key passes through this app's server to reach Anthropic, "
+                   "so if you'd rather not enter it here, [run the app on your own computer](https://github.com/anuupjp/osfi-pc2-analyst).")
 
 # On a phone a full-width name column would hide the figures beside it. Tap a cell to see the whole name.
 phone = "Mobi" in (st.context.headers.get("User-Agent") or "")

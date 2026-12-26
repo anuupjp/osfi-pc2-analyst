@@ -10,4 +10,6 @@ tests and evaluation questions are new.
 
 Data: Office of the Superintendent of Financial Institutions (OSFI), published on the
 Government of Canada Open Government portal. This project is not affiliated with or
-endorsed by OSFI.
+endorsed by OSFI. published/pc2.duckdb holds a selection of that data and figures worked out from it.
+Contains information licensed under the Open Government Licence - Canada.
+https://open.canada.ca/en/open-government-licence-canada

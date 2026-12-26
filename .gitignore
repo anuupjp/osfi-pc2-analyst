@@ -5,6 +5,7 @@ data/
 *.csv
 *.duckdb
 *.duckdb.*
+!published/pc2.duckdb
 .env
 .streamlit/secrets.toml
 evals/results/

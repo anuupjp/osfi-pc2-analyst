@@ -7,7 +7,7 @@ from datetime import date
 
 import duckdb
 
-from .config import DB_PATH, QUERY_TIMEOUT_S, ROW_CAP
+from .config import QUERY_TIMEOUT_S, ROW_CAP, data_path
 
 TABLES = {"company_investments", "industry_totals", "line_items",
           "company_balance_sheet", "industry_balance_sheet", "balance_sheet_lines",
@@ -59,8 +59,8 @@ class Result:
     error: str | None = None
 
 
-def connect(db_path=DB_PATH):
-    con = duckdb.connect(str(db_path), read_only=True, config={"enable_external_access": "false"})
+def connect(db_path=None):
+    con = duckdb.connect(str(db_path or data_path()), read_only=True, config={"enable_external_access": "false"})
     con.execute("SET lock_configuration = true")
     return con
 

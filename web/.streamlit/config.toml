@@ -1,0 +1,3 @@
+# Used only by the web version. The host has to reach the app, so it can't listen on localhost only.
+[server]
+address = "0.0.0.0"
