@@ -13,7 +13,7 @@ Dollar values are in C$ thousands. Answers come straight from the OSFI CSV, not 
 | 31 | How many Canadian companies had total investments of more than C$1 billion at the end of Q3 2026? | 18 | Values are in thousands, so the cut-off is 1,000,000. | Yes |
 | 32 | How much did the Canadian industry's common share holdings change from the end of Q3 2023 to the end of Q3 2026, in dollars and percent? | 7,002,078.13<br>102.81 | Change, then percent. Six more insurers started reporting in Q1 2024. | Yes |
 | 33 | At the end of Q3 2026, did the Canadian industry hold more in provincial government bonds or in corporate bonds, and how much in each? | 13,538,156.06<br>28,904,272.65 | Provincial, then corporate (public and private). Each includes both credit grades. | Yes |
-| 34 | Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company? | 99.12<br>94.08 | Peer analysis. Aviva, then Intact: operating combined ratio, Q3 alone. Lower is better. Before the ratios were added, the right answer was that this isn't in the data. | No |
+| 34 | Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company? | 99.12<br>94.08 | Peer analysis. Aviva, then Intact: operating combined ratio, Q3 alone. Lower is better. Before the ratios were added, the right answer was that this isn't in the data. | Yes |
 
 ## SQL behind each answer
 

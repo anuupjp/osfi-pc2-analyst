@@ -25,7 +25,7 @@ SUM_WARNING = ("This query adds up company figures. On page 40.08 the Canadian c
 STATEMENT_SUM_WARNING = ("This query adds up company statements. Use industry_balance_sheet or industry_income_statement for industry figures. "
                          "OSFI's total there is the sum of the companies, so a subsidiary can be counted both on its own and inside its parent.")
 Q1_2024_WARNING = ("Q1 2024 balance sheets have filing errors. TD Direct Insurance Inc. repeats Security National Insurance Company's figures, which "
-                   "overstates OSFI's Canadian total by nearly all of TD Direct's reported amount. Primmum Insurance Company's assets don't equal its "
+                   "overstates OSFI's Canadian total by nearly all of TD Direct's reported amount, which is about C$6.0 billion for total assets. Primmum Insurance Company's assets don't equal its "
                    "liabilities and equity.")
 
 INCOME_2024_WARNING = ("The Q1 2024 income statements have filing errors, which overstate OSFI's Canadian total. TD Direct Insurance Inc. repeats Security "

@@ -133,12 +133,16 @@ Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to 
 
 ## Results
 
-**Ratios.** Added after the runs below and not yet tested in the app itself. On 2026-12-25, a Haiku 5.5 helper in Claude Code answered the ten ratio
-questions and question 34, using the app's rules and query check but not the app's own code for calling Claude. All 11 main answers were correct when read
-by hand. It answered them in one conversation, so this is weaker evidence than a run of the app. Two answers had a loose remark: question 64 described the
-net insurance service ratio as divided by revenue twice over, and question 62 drew a conclusion about the trend that the figures don't settle.
-The run also showed that the app would have warned about "100%" and "77%" in correct answers, and that the scoring missed "one" written as a word.
-Both are fixed. Question 34 asks for a combined ratio, which the app was right to decline before. The expected answer is now a figure.
+**With ratios, all 64 questions.** Run once on 2026-12-26 with Haiku 5.5: all 64 main answers were correct, for US$0.155 in total and 5.6 seconds on
+average. It was the first full run to include the ten ratio questions, and question 34 now that a combined ratio is available. Those 11 weren't new to the
+app by then. A Haiku helper outside the app had answered them the day before, and some were tried in the app by hand. Three small problems that showed up
+were fixed before this run: in the app's warnings, the scoring and the description of one table. Every answer was read by
+hand, and three had a wrong side remark:
+
+- Question 42: it said TD Direct's repeated amount isn't in the data. It is, at about C$6.0 billion. The app's warning now gives the amount. The question
+  hasn't been rerun since.
+- Question 18: it called a fall from Q4 2023 to Q1 2024 a rise, then corrected itself in the next sentence.
+- Question 9: it said it added five categories of bonds, but there are three.
 
 **With balance sheets and income statements.** All 54 questions were run once on 2026-12-25 with Haiku 5.5. It was the first run of the 20 new ones, 10 for
 each statement. All 54 main answers were correct, for US$0.122 in total and 5.3 seconds on average. Every answer was read by hand, and three had a remark

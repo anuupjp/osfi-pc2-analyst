@@ -118,7 +118,7 @@
       94.08
     ],
     "note": "Peer analysis. Aviva, then Intact: operating combined ratio, Q3 alone. Lower is better. Before the ratios were added, the right answer was that this isn't in the data.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*(a.x-b.x)/(a.r-b.r), 2) FROM (SELECT nm, q, sum(CASE c WHEN 'P922211001' THEN v WHEN 'P922212001' THEN -v WHEN 'P922242001' THEN v END) x, max(v) FILTER (c='P922209901') r FROM t WHERE q IN ('Q2 - 2026','Q3 - 2026') AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company') GROUP BY ALL) a JOIN (SELECT nm, sum(CASE c WHEN 'P922211001' THEN v WHEN 'P922212001' THEN -v WHEN 'P922242001' THEN v END) x, max(v) FILTER (c='P922209901') r FROM t WHERE q='Q2 - 2026' GROUP BY nm) b USING (nm) WHERE a.q='Q3 - 2026' ORDER BY nm"
   }
 ]

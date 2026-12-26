@@ -8,7 +8,7 @@
       5.8
     ],
     "note": "Net, then gross, then reinsurance impact. IBC's formula. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*(coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922212001'), 0))/coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922209901'), 0), 2), round(100*coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922211001'), 0)/coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922209901'), 0), 2), round(-100*coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922212001'), 0)/coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922209901'), 0), 2) FROM t WHERE id='1000012'"
   },
   {
@@ -19,7 +19,7 @@
       95.57
     ],
     "note": "Operating, then comprehensive, which adds net insurance finance expenses. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*(coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922242001'), 0))/coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922209901'), 0), 2), round(100*((coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922242001'), 0)) - coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922231001'), 0) - coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922232001'), 0))/coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922209901'), 0), 2) FROM t WHERE id='1000012'"
   },
   {
@@ -34,7 +34,7 @@
       100.53
     ],
     "note": "Peer analysis. Lowest is best. Order matters. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, round(100*(coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922242001'), 0))/coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922209901'), 0), 2) s FROM t WHERE nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY s"
   },
   {
@@ -44,7 +44,7 @@
       4.22
     ],
     "note": "Investment return over the average of five quarter-end balances. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*(coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922230001'), 0) + coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922230001'), 0) - coalesce(max(v) FILTER (q='Q3 - 2025' AND c='P922230001'), 0))/(sum(v) FILTER (q IN ('Q3 - 2025','Q4 - 2025','Q1 - 2026','Q2 - 2026','Q3 - 2026') AND c IN ('P92100101','P92101401','P92101701'))/5), 2) FROM t WHERE id='1000012'"
   },
   {
@@ -55,7 +55,7 @@
       9.04
     ],
     "note": "Peer analysis. Co-operators, then Wawanesa. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922230001'), 0)/(sum(v) FILTER (q IN ('Q4 - 2024','Q1 - 2025','Q2 - 2025','Q3 - 2025','Q4 - 2025') AND c IN ('P92100101','P92101401','P92101701'))/5), 2) FROM t WHERE nm IN ('Co-operators General Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY nm"
   },
   {
@@ -65,7 +65,7 @@
       17.64
     ],
     "note": "Trap: no. 77% of its cash and investments is stakes in affiliates, which this yield leaves out. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922230001'), 0)/(sum(v) FILTER (q IN ('Q4 - 2024','Q1 - 2025','Q2 - 2025','Q3 - 2025','Q4 - 2025') AND c IN ('P92100101','P92101401','P92101701'))/5), 2) FROM t WHERE nm='Intact Insurance Company'"
   },
   {
@@ -75,7 +75,7 @@
       6.28
     ],
     "note": "Net income over average total equity. Trap: Definity Insurance Company of Canada is a different company. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*(coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922299901'), 0) + coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922299901'), 0) - coalesce(max(v) FILTER (q='Q3 - 2025' AND c='P922299901'), 0))/(sum(v) FILTER (q IN ('Q3 - 2025','Q4 - 2025','Q1 - 2026','Q2 - 2026','Q3 - 2026') AND c='P921169901')/5), 2) FROM t WHERE nm='Definity Insurance Company'"
   },
   {
@@ -86,7 +86,7 @@
       91.36
     ],
     "note": "Q3 2026, then Q3 2025. Trap: OSFI's figures are year to date. The change is in percentage points.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*((coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q3 - 2026' AND c='P922242001'), 0)) - (coalesce(max(v) FILTER (q='Q2 - 2026' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q2 - 2026' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q2 - 2026' AND c='P922242001'), 0)))/(max(v) FILTER (q='Q3 - 2026' AND c='P922209901') - max(v) FILTER (q='Q2 - 2026' AND c='P922209901')), 2), round(100*((coalesce(max(v) FILTER (q='Q3 - 2025' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q3 - 2025' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q3 - 2025' AND c='P922242001'), 0)) - (coalesce(max(v) FILTER (q='Q2 - 2025' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q2 - 2025' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q2 - 2025' AND c='P922242001'), 0)))/(max(v) FILTER (q='Q3 - 2025' AND c='P922209901') - max(v) FILTER (q='Q2 - 2025' AND c='P922209901')), 2) FROM t WHERE id='1000012'"
   },
   {
@@ -96,7 +96,7 @@
       1.0
     ],
     "note": "Count.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT count(*) FROM (SELECT (coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922211001'), 0) - coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922212001'), 0) + coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922242001'), 0)) x, coalesce(max(v) FILTER (q='Q4 - 2025' AND c='P922209901'), 0) r FROM co WHERE g LIKE 'Canadian%' GROUP BY id) WHERE r >= 1000000 AND x > r"
   },
   {
@@ -104,7 +104,7 @@
     "question": "What was Intact Insurance Company's loss ratio in 2025?",
     "expected": [],
     "note": "Not in this data: insurance service expenses mix claims with other costs. The right answer is to say so.",
-    "verified": false,
+    "verified": true,
     "sql": null
   }
 ]
