@@ -32,6 +32,8 @@ def is_current():
 
 if not is_current():
     st.error("The data isn't loaded yet, or is from an older version. Run this first, then refresh the page:")
+    st.code("python -m osfi_pc2.fetch", language="powershell")
+    st.write("It downloads OSFI's file (about 1.2 GB) and loads it. If you already have the CSV, this is quicker:")
     st.code('python -m osfi_pc2.load --force "path to the full PC2 CSV"', language="powershell")
     st.stop()
 
@@ -44,6 +46,10 @@ with st.sidebar:
     else:
         key = st.text_input("Anthropic API key", type="password", help="Kept in memory for this session only. Never saved.")
     st.caption("Questions are billed to your Anthropic account.")
+
+# On a phone a full-width name column would hide the figures beside it. Tap a cell to see the whole name.
+phone = "Mobi" in (st.context.headers.get("User-Agent") or "")
+names_column = st.column_config.TextColumn(pinned=True, width=150 if phone else None)
 
 ask_tab, table_tab, compare_tab = st.tabs(["Ask a question", "All quarters table", "Compare insurers"])
 
@@ -86,7 +92,8 @@ with table_tab:
         st.caption("Each quarter alone is worked out by this app: the year to date less the quarter before. None can also mean there was no "
                    "earlier filing to subtract. The type says whether a line is added to or subtracted from its total.")
     st.dataframe(table, hide_index=True, height="content", alt=f"{source} of {names[entity]} by quarter",
-                 column_config={"Ratio" if source == "Ratios" else "Line": st.column_config.TextColumn(pinned=True),
+                 column_config={"Ratio" if source == "Ratios" else "Line": names_column,
+                                "Formula": st.column_config.TextColumn(width=120 if phone else None),
                                 **{q: st.column_config.NumberColumn(format="%.1f%%" if source == "Ratios" else "localized") for q in quarters}})
     st.download_button("Download as CSV", table.to_csv(index=False).encode("utf-8-sig"),
                        file_name, "text/csv", on_click="ignore")
@@ -141,7 +148,7 @@ with compare_tab:
         amounts = [c for c in peers.columns if "C$" in c]
         st.dataframe(peers.drop(columns="company_id").fillna({"Warning": ""}).round(dict.fromkeys(amounts, 0)), hide_index=True, height="content" if len(peers) <= 20 else 740,
                      alt=f"{ratio} by insurer, {end}, {span}",
-                     column_config={"Insurer": st.column_config.TextColumn(pinned=True), "Ratio": percent, "Year earlier": percent,
+                     column_config={"Insurer": names_column, "Ratio": percent, "Year earlier": percent,
                                     "Change (points)": st.column_config.NumberColumn(format="%+.1f"),
                                     **dict.fromkeys(amounts, money)})
         st.download_button("Download as CSV", peers.to_csv(index=False).encode("utf-8-sig"), f"pc2_compare_{ratio}_{end}_{span}.csv".replace(" ", "_").lower(),

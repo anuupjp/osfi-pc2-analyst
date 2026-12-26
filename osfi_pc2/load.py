@@ -6,6 +6,7 @@ The source file is only read. The database is built under a temporary name and t
 final name only after every check passes, so a failed load never leaves a half-built file.
 """
 import argparse
+import hashlib
 import sys
 import time
 from decimal import Decimal
@@ -26,7 +27,8 @@ KEEP = {0: "fiscal_year", 1: "quarter", 3: "id", 4: "name", 6: "industry_group",
         11: "code", 12: "osfi_label", 14: "inactive_date", 15: "value"}
 
 TOTALS = {"1000012": "Total Canadian Property & Casualty", "1000013": "Total Foreign Property & Casualty"}
-# When OSFI publishes a newer file the load stops here. Check the new file, then update these two.
+# When OSFI publishes a newer file the load stops here. Check the new file, then update these four.
+CHECKED_MD5 = "803b245c36e18301d469e7ee367e5856"     # the portal's checksum of the file published on 2026-11-23
 EXPECTED_ROWS = 2_689_315
 EXPECTED_QUARTERS = [f"Q{q} - {y}" for y in (2023, 2024, 2025, 2026) for q in (1, 2, 3, 4) if (y, q) <= (2026, 3)]
 CHECK_FIGURES = [("Q2 - 2026", "1000012", "P400801005", Decimal("1511336.85")),
@@ -45,6 +47,11 @@ def need(ok, message):
 def quarter_end(quarter):
     """'Q3 - 2026' -> '2026-09-30'"""
     return quarter[-4:] + {"Q1": "-03-31", "Q2": "-06-30", "Q3": "-09-30", "Q4": "-12-31"}[quarter[:2]]
+
+
+def _md5(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "md5").hexdigest()
 
 
 def _build(con, csv_path: Path, expected_rows, check_figures, expected_quarters):
@@ -136,8 +143,8 @@ def _build(con, csv_path: Path, expected_rows, check_figures, expected_quarters)
     income = _build_income_statement(con, one)
     ratios = _build_ratios(con, one)
 
-    con.execute("CREATE TABLE load_info AS SELECT ? AS source_file, ? AS source_bytes, ? AS source_rows, ? AS kept_rows, now()::TIMESTAMP AS loaded_at",
-                [csv_path.name, csv_path.stat().st_size, n, kept])
+    con.execute("CREATE TABLE load_info AS SELECT ? AS source_file, ? AS source_bytes, ? AS source_md5, ? AS source_rows, ? AS kept_rows, now()::TIMESTAMP AS loaded_at",
+                [csv_path.name, csv_path.stat().st_size, _md5(csv_path), n, kept])
     return n, kept, lines, income, ratios
 
 

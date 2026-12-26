@@ -47,18 +47,28 @@ Not affiliated with or endorsed by OSFI.
 
 ## Set up
 
-Needs Python 3.12 and OSFI's full PC2 CSV (about 1.2 GB) from the
-[Open Government portal](https://open.canada.ca/data/en/dataset/4c6c515f-7c44-4bb6-ab56-c5f79f75f705).
+Needs Python 3.12 and about 2 GB of free disk space while the data loads.
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m osfi_pc2.load "path\to\the\PC2 CSV"
+.venv\Scripts\python -m osfi_pc2.fetch
 .venv\Scripts\python -m streamlit run app.py
 ```
 
-The load reads the whole file once, keeps the pages listed above, and takes a few seconds. If you loaded an earlier version, add `--force`.
-It stops if OSFI has published a newer file, so that new quarters are checked before they are used.
+`fetch` downloads OSFI's full PC2 file (about 1.2 GB) from the
+[Open Government portal](https://open.canada.ca/data/en/dataset/4c6c515f-7c44-4bb6-ab56-c5f79f75f705), compares it with the portal's checksum, loads the pages
+listed above and deletes the CSV. An interrupted download carries on where it stopped. Add `--check` to see only whether there is a newer file.
+If you already have the CSV, use `python -m osfi_pc2.load "path\to\the\PC2 CSV"` instead. Add `--force` to replace data you loaded before.
+
+Both stop if OSFI has published a newer file, so that new quarters are checked before they are used.
+
+To open the app on a phone on the same home Wi-Fi, start it this way and open the "Network URL" it prints. Everyone on that network can then open it too,
+so use it only on a network you trust.
+
+```powershell
+.venv\Scripts\python -m streamlit run app.py --server.address 0.0.0.0
+```
 
 The app uses `ANTHROPIC_API_KEY` if it is set. Otherwise paste a key in the sidebar; it is never saved.
 Haiku 5.5 is the default model to keep the cost low.

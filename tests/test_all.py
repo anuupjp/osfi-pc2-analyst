@@ -467,6 +467,87 @@ def test_definitions_page_is_up_to_date(con):
     assert PAGE_PATH.read_text("utf-8") == build(con), "Run python -m osfi_pc2.definitions"
 
 
+# ---- download, from a small web server on this computer
+
+@pytest.fixture
+def portal(tmp_path):
+    """Serves a small CSV the way the portal does. .drops = how many times to cut the connection halfway, .ranges = what was asked for."""
+    import hashlib
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    body = make(tmp_path, rows()).read_bytes()
+    state = NS(drops=0, ranges=[], resume=True, body=body)
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked = self.headers.get("Range")
+            state.ranges.append(asked)
+            start = int(asked[6:-1]) if asked and state.resume else 0
+            data = state.body[start:]
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if state.drops:
+                state.drops -= 1
+                data = data[:len(data) // 2]
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    state.info = dict(url=f"http://127.0.0.1:{server.server_port}/x.csv", size=len(body), md5=hashlib.md5(body).hexdigest(), date="2026-11-23")
+    yield state
+    server.shutdown()
+    server.server_close()
+
+
+def quiet_fetch(portal, tmp_path, **k):
+    from osfi_pc2.fetch import fetch
+    options = dict(checked=portal.info["md5"], expected_rows=68, check_figures=(), expected_quarters=["Q2 - 2026", "Q3 - 2026"])
+    return fetch(info=portal.info, folder=tmp_path / "dl", db_path=tmp_path / "d.duckdb", say=lambda m: None, **{**options, **k})
+
+
+def test_fetch_loads_once_and_deletes_the_csv(portal, tmp_path):
+    assert "isn't what is loaded" in quiet_fetch(portal, tmp_path, check=True) and not portal.ranges
+    assert "Loaded 68 rows" in quiet_fetch(portal, tmp_path)
+    assert list((tmp_path / "dl").iterdir()) == []
+    assert "nothing was downloaded" in quiet_fetch(portal, tmp_path) and len(portal.ranges) == 1
+    assert quiet_fetch(portal, tmp_path, check=True) == "Your data is up to date."
+
+
+def test_an_interrupted_download_carries_on(portal, tmp_path):
+    from osfi_pc2.fetch import download
+    portal.drops = 2
+    path = download(portal.info, tmp_path / "dl", lambda m: None, wait=0)
+    assert path.read_bytes() == portal.body
+    assert portal.ranges[0] is None and all(r.startswith("bytes=") for r in portal.ranges[1:]) and len(portal.ranges) == 3
+    # A server that ignores the request to carry on sends the whole file again
+    path.unlink()
+    portal.drops, portal.resume = 1, False
+    assert download(portal.info, tmp_path / "dl", lambda m: None, wait=0).read_bytes() == portal.body
+    path.unlink()
+    portal.drops = 99
+    with pytest.raises(LoadError, match="carry on where it stopped"):
+        download(portal.info, tmp_path / "dl", lambda m: None, wait=0)
+
+
+def test_a_damaged_download_is_refused(portal, tmp_path):
+    portal.body = portal.body[:-5] + b"wrong"
+    with pytest.raises(LoadError, match="checksum"):
+        quiet_fetch(portal, tmp_path)
+    assert list((tmp_path / "dl").iterdir()) == [] and not (tmp_path / "d.duckdb").exists()
+
+
+def test_a_newer_file_is_reported_and_not_downloaded(portal, tmp_path):
+    assert "hasn't been checked" in quiet_fetch(portal, tmp_path, checked="0" * 32, check=True)
+    with pytest.raises(LoadError, match="Nothing was downloaded"):
+        quiet_fetch(portal, tmp_path, checked="0" * 32)
+    assert portal.ranges == []
+    assert "Downloaded" in quiet_fetch(portal, tmp_path, checked="0" * 32, download_only=True) and not (tmp_path / "d.duckdb").exists()
+
+
 # ---- ratios
 
 def test_ratio_wording_is_not_flagged():
