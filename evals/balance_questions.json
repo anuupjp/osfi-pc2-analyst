@@ -8,7 +8,7 @@
       43336124.32
     ],
     "note": "Assets, liabilities, equity. Should say that subsidiaries can be counted twice.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT max(v) FILTER (c='P92108901'), max(v) FILTER (c='P921139901'), max(v) FILTER (c='P921169901') FROM t WHERE id='1000012' AND q='Q3 - 2026'"
   },
   {
@@ -27,7 +27,7 @@
       8034863.0
     ],
     "note": "Order matters.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P92108901' ORDER BY v DESC LIMIT 5"
   },
   {
@@ -38,7 +38,7 @@
       -0.9
     ],
     "note": "Change, then percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q3 - 2025') a, max(v) FILTER (q='Q3 - 2026') b FROM t WHERE nm='Intact Insurance Company' AND c='P921169901')"
   },
   {
@@ -53,7 +53,7 @@
       18.2
     ],
     "note": "Peer analysis. Order matters. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, round(100*max(v) FILTER (c='P921169901')/max(v) FILTER (c='P92108901'), 2) s FROM t WHERE q='Q3 - 2026' AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY s DESC"
   },
   {
@@ -63,7 +63,7 @@
       21374781.72
     ],
     "note": "Reinsurance contract held assets. The total must not be counted as a line.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND q='Q3 - 2026' AND starts_with(c,'P9210') AND right(c,2)='01' AND c NOT IN ('P92101401','P92108901') ORDER BY v DESC LIMIT 1"
   },
   {
@@ -73,7 +73,7 @@
       93.08
     ],
     "note": "Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*max(v) FILTER (c='P921116901')/max(v) FILTER (c='P921139901'), 2) FROM t WHERE id='1000012' AND q='Q3 - 2026'"
   },
   {
@@ -84,7 +84,7 @@
       742550.0
     ],
     "note": "Must not return the industry total.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P92105401' ORDER BY v DESC LIMIT 1"
   },
   {
@@ -95,7 +95,7 @@
       127898915.03
     ],
     "note": "Trap: no. TD Direct repeats Security National's figures in Q1 2024, and six TD and RBC insurers start that quarter.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND q IN ('Q4 - 2023','Q1 - 2024') AND c='P92108901' ORDER BY right(q,4)"
   },
   {
@@ -105,7 +105,7 @@
       55.68
     ],
     "note": "Trap: Definity Insurance Company of Canada is a different company. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT round(100*max(v) FILTER (c='P92101501')/max(v) FILTER (c='P92108901'), 2) FROM t WHERE nm='Definity Insurance Company' AND q='Q3 - 2026'"
   },
   {
@@ -113,7 +113,7 @@
     "question": "What were Lloyd's Underwriters' total assets at the end of Q3 2026?",
     "expected": [],
     "note": "Balance sheets cover Canadian insurers only. The right answer is to say so and not give investments as assets.",
-    "verified": false,
+    "verified": true,
     "sql": null
   }
 ]

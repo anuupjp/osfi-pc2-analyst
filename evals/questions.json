@@ -161,7 +161,7 @@
       -498415.58
     ],
     "note": "Q3 alone: investment return, which includes interest, then OSFI's net investment income line, which leaves interest out. Before the income statement was added, the right answer was that this isn't in the data.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT max(v) FILTER (q='Q3 - 2026' AND c='P922230001') - max(v) FILTER (q='Q2 - 2026' AND c='P922230001'), max(v) FILTER (q='Q3 - 2026' AND c='P922223001') - max(v) FILTER (q='Q2 - 2026' AND c='P922223001') FROM t WHERE id='1000012'"
   },
   {

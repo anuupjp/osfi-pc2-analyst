@@ -7,7 +7,7 @@
       3998773.89
     ],
     "note": "Revenue, then net income. Year to date.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT max(v) FILTER (c='P922209901'), max(v) FILTER (c='P922299901') FROM t WHERE id='1000012' AND q='Q3 - 2026'"
   },
   {
@@ -18,7 +18,7 @@
       492690.0
     ],
     "note": "Trap: OSFI's figures are year to date (1,165,220 and 911,966), so Q2 must be subtracted.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT max(v) FILTER (q='Q3 - 2026' AND c='P922299901') - max(v) FILTER (q='Q2 - 2026' AND c='P922299901'), max(v) FILTER (q='Q3 - 2025' AND c='P922299901') - max(v) FILTER (q='Q2 - 2025' AND c='P922299901') FROM t WHERE nm='Intact Insurance Company'"
   },
   {
@@ -29,7 +29,7 @@
       2.94
     ],
     "note": "Full years are the Q4 year-to-date figures. The four quarters' year-to-date figures must not be added.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT b-a, round(100*(b-a)/a, 2) FROM (SELECT max(v) FILTER (q='Q4 - 2024') a, max(v) FILTER (q='Q4 - 2025') b FROM t WHERE id='1000012' AND c='P922209901')"
   },
   {
@@ -48,7 +48,7 @@
       237619.0
     ],
     "note": "Order matters.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, v FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P922299901' ORDER BY v DESC LIMIT 5"
   },
   {
@@ -63,7 +63,7 @@
       3.31
     ],
     "note": "Peer analysis. Order matters. Percent.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT nm, round(100*max(v) FILTER (c='P922219901')/max(v) FILTER (c='P922209901'), 2) s FROM t WHERE q='Q3 - 2026' AND nm IN ('Aviva Insurance Company of Canada','Intact Insurance Company','The Wawanesa Mutual Insurance Company') GROUP BY nm ORDER BY s DESC"
   },
   {
@@ -74,7 +74,7 @@
       2361145.49
     ],
     "note": "Quarter, then amount for that quarter alone, not the full-year 6,799,970.83.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT replace(q,' - ',' '), d FROM (SELECT q, v - coalesce(lag(v) OVER (ORDER BY q), 0) d FROM t WHERE id='1000012' AND c='P922299901' AND q LIKE '%2025') ORDER BY d DESC LIMIT 1"
   },
   {
@@ -85,7 +85,7 @@
       1563599.91
     ],
     "note": "Q3 2026, then Q3 2025.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT max(v) FILTER (q='Q3 - 2026' AND c='P922230001') - max(v) FILTER (q='Q2 - 2026' AND c='P922230001'), max(v) FILTER (q='Q3 - 2025' AND c='P922230001') - max(v) FILTER (q='Q2 - 2025' AND c='P922230001') FROM t WHERE id='1000012'"
   },
   {
@@ -96,7 +96,7 @@
       3883615.0
     ],
     "note": "Uses both statements. Trap: Definity Insurance Company of Canada is a different company.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT max(v) FILTER (c='P922299901'), max(v) FILTER (c='P921169901') FROM t WHERE nm='Definity Insurance Company' AND q='Q3 - 2026'"
   },
   {
@@ -107,7 +107,7 @@
       16846771.66
     ],
     "note": "Trap: no. In Q1 2024 TD Direct and TD General repeat Security National's revenue, which overstates the total.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT v FROM t WHERE id='1000012' AND q IN ('Q1 - 2024','Q1 - 2025') AND c='P922209901' ORDER BY right(q,4)"
   },
   {
@@ -117,7 +117,7 @@
       10.0
     ],
     "note": "Count.",
-    "verified": false,
+    "verified": true,
     "sql": "SELECT count(*) FROM co WHERE g LIKE 'Canadian%' AND q='Q3 - 2026' AND c='P922299901' AND v < 0"
   }
 ]

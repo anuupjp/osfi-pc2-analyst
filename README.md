@@ -3,16 +3,19 @@
 **How much do Canada's P&C insurers have invested?** Add up every Canadian company in OSFI's public file for Q3 2026 and you get C$93.7 billion.
 OSFI's own total is C$82.6 billion. The obvious answer is C$11 billion too high, probably because parents and subsidiaries report the same assets.
 
-This app answers plain-English questions about that data and is built to avoid traps like this one. Claude writes the SQL, DuckDB runs it, and you see
+This app answers plain-English questions about insurers' investments, balance sheets and income statements, and is built to avoid traps like this one. Claude writes the SQL, DuckDB runs it, and you see
 the answer with every query behind it.
 
 ![The app explains that the Canadian companies add up to C$11.06 billion more than OSFI's total, and shows the SQL it used](docs/answer.png)
 
 *A real answer from the 2026-12-24 test run.*
 
+The app was asked 54 test questions once each on Haiku 5.5, for US$0.12 in total. All 54 main answers were correct, but three had a wrong or missing
+side remark, which led to a few last fixes. [See the results](#results).
+
 ## Does the insurance knowledge help?
 
-I gave the same questions, data and model (Haiku 5.5) to this app and to the general-purpose data analyst app it started from.
+Before the balance sheet and income statement were added, I gave the same questions, data and model (Haiku 5.5) to this app and to the general-purpose data analyst app it started from.
 
 | | This app | Original app |
 | --- | ---: | ---: |
@@ -48,7 +51,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m streamlit run app.py
 ```
 
-The load reads the whole file once, keeps the investment page, and takes a few seconds. If you loaded an earlier version, add `--force`.
+The load reads the whole file once, keeps the pages listed above, and takes a few seconds. If you loaded an earlier version, add `--force`.
 It stops if OSFI has published a newer file, so that new quarters are checked before they are used.
 
 The app uses `ANTHROPIC_API_KEY` if it is set. Otherwise paste a key in the sidebar; it is never saved.
@@ -57,8 +60,9 @@ Haiku 5.5 is the default model to keep the cost low.
 ## How it guards against wrong answers
 
 - **Loading:** the load stops if the row count, quarters, duplicates, known check figures or subtotals are off. A failed load leaves no file behind.
-- **Totals:** OSFI's two industry totals are in a separate table from the companies.
-- **Queries:** one SELECT at a time, on three tables, read-only, with a 20 second limit and at most 200 rows.
+- **Totals:** OSFI's industry totals are in separate tables from the companies.
+- **Known problems:** queries that touch a quarter with filing errors, or compare industry figures across a break in the data, return a warning.
+- **Queries:** one SELECT at a time, on the app's own tables, read-only, with a 20 second limit and at most 200 rows.
 - **Figures:** the app warns when an answer contains a dollar amount or percentage that no query returned.
 - **Scope:** Claude is told to say when something isn't in the data.
 
@@ -105,7 +109,7 @@ Haiku 5.5 is the default model to keep the cost low.
 .venv\Scripts\python evals\compare_models.py
 ```
 
-The first needs no API key. The second is billed, and runs only after every answer in `evals/questions.json` is marked verified.
+The first needs no API key. The second is billed, and runs only after every expected answer in the list is marked verified, unless you add `--draft`.
 Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to run all four lists of questions.
 
 ## Results
@@ -119,15 +123,19 @@ that was wrong or missing:
 - Question 32: it left out two known breaks in the data when comparing Q3 2023 with Q3 2026.
 - Question 5: it called page 40.08 figures unconsolidated, which doesn't hold for every insurer.
 
-The app was then changed to address these. The scores below are from before the statements were added. Question 15, on investment income, was then right to
+The app was then changed to address these, and five questions (5, 17, 32, 47 and 53) were run again: 5 of 5 correct, US$0.012, and the three remarks were
+fixed. Question 53 had a new slip, saying OSFI's income statement total isn't a simple sum of the companies. It is. The other 49 haven't been rerun
+since that change.
+
+The scores below are from before the statements were added. Question 15, on investment income, was then right to
 decline. Now that the data covers it, the expected answer is a figure.
 
-**Current version.** After changes that added a note on federal bonds and aimed to reduce wrong side remarks, all 34 questions were run again once
+**Before the statements were added.** After changes that added a note on federal bonds and aimed to reduce wrong side remarks, all 34 questions were run again once
 on 2026-12-24 with Haiku 5.5: 34 of 34 correct, US$0.061 in total, 5.7 seconds on average. Every answer was read by hand. The three wrong side remarks
 described [below](#ten-new-questions) were gone, but there was one new one: in question 23 the app said there was no figure for Q1 2023 when there is. The
 app had been adjusted on all 34 questions by then, so this shows that nothing broke, not how it does on new questions.
 
-**Before those changes, all 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
+**First run on all 15 quarters.** Run on 2026-12-24 with Haiku 5.5, 24 questions asked once each: 24 of 24 correct, US$0.040 in total,
 5.0 seconds on average. Every answer was also read by hand, because the scoring only checks the main figures. No wrong figures were found,
 but a few answers carried a caution about the data that the question didn't need.
 
@@ -145,7 +153,7 @@ Read these with care:
   the first version scored 14 of 15 on every model. The 15-quarter version already scored 24 of 24, but some answers had wrong side remarks,
   such as naming the wrong runner-up quarter.
 - Sonnet and Opus haven't been run on the 15-quarter version.
-- Two dozen questions on one page of one return is a small test. It doesn't show how the app does on harder questions.
+- A few dozen questions on one return is a small test. It doesn't show how the app does on harder questions.
 - Costs are estimated from token counts and list prices.
 
 ## Compared with the original app
