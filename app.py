@@ -214,7 +214,12 @@ with ask_tab:
         for i, q in enumerate(a.queries, 1):
             st.code(q.sql, language="sql")
             if q.error:
-                st.error(f"Query {i} failed: {q.error}")
+                if any(later.error is None for later in a.queries[i:]):
+                    st.caption(f"Query {i} had a mistake, so nothing came back from it. Claude saw the error and carried on with the next query.")
+                    with st.expander("Error details"):
+                        st.text(q.error)
+                else:
+                    st.error(f"Query {i} failed: {q.error}")
                 continue
             if q.warning:
                 st.warning(q.warning)

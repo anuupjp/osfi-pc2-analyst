@@ -801,6 +801,20 @@ def test_app_shows_answer_and_sql(monkeypatch):
 
 
 @needs_db
+def test_app_stays_calm_about_a_query_claude_corrected(monkeypatch):
+    import anthropic
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    bad = "SELECT definition_ratio FROM ratio_definitions"
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **k: FakeClient(("tool_use", sql_call(bad)), ("tool_use", sql_call(GOOD)), DONE))
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    app.text_area[0].set_value("Total investments?")
+    app.button[0].click().run()
+    assert not app.exception and not app.error and not app.warning
+    assert any("Query 1 had a mistake" in c.value for c in app.caption) and "definition_ratio" in app.expander[0].text[0].value
+
+
+@needs_db
 def test_app_warns_about_a_figure_no_query_returned(monkeypatch):
     import anthropic
     from streamlit.testing.v1 import AppTest

@@ -58,7 +58,7 @@ company_ratios: one row per quarter, company, period and ratio. Canadian insurer
   quarter, quarter_end, company_id, company_name, reported_name, period ('quarter', 'year to date' or 'last four quarters'), ratio, percent,
   numerator_thousands, denominator_thousands, caution (NULL when there is none)
 industry_ratios: the same ratios on OSFI's Canadian total. Same columns, but total_id (always '1000012') instead of the company columns.
-ratio_definitions: ratio, formula, source, divided_by
+ratio_definitions: one row per ratio. Columns are ratio, formula, source and divided_by. The formulas are also listed at the end, so you rarely need it.
 
 RULES
 1. Get every figure from run_sql. Never answer with a number from memory, and don't add facts about a company that aren't in the data.
