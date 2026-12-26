@@ -81,7 +81,7 @@ Haiku 5.5 is the default model to keep the cost low.
 - **Totals:** OSFI's industry totals are in separate tables from the companies.
 - **Known problems:** queries that touch a quarter with filing errors, or compare industry figures across a break in the data, return a warning.
 - **Queries:** one SELECT at a time, on the app's own tables, read-only, with a 20 second limit and at most 200 rows.
-- **Figures:** the app warns when an answer contains a dollar amount or percentage that no query returned.
+- **Figures:** the app warns when an answer contains a dollar amount or percentage that no query returned. A gap in percentage points is fine if both percentages are beside it.
 - **Scope:** Claude is told to say when something isn't in the data.
 
 ## What the codes mean

@@ -564,6 +564,21 @@ def test_a_newer_file_is_reported_and_not_downloaded(portal, tmp_path):
     assert "Downloaded" in quiet_fetch(portal, tmp_path, checked="0" * 32, download_only=True) and not (tmp_path / "d.duckdb").exists()
 
 
+def test_a_gap_in_percentage_points_needs_no_query():
+    from decimal import Decimal
+    from osfi_pc2.figures import unsupported
+    from osfi_pc2.query import Result
+    q = [Result("", ["percent"], [[97.9651], [91.3642], [93.3211], [93.7018]]), Result("", ["thousands"], [[Decimal("17819972.46")]])]
+    ok = "It was 93.32% at Q3 2026, against 93.70% at Q3 2025, a fall of about 0.4 percentage points."
+    assert unsupported(ok, q) == []
+    assert unsupported(ok.replace("0.4", "0.6"), q) == ["0.6%"]                        # wrong sum
+    assert unsupported(ok.replace("0.4 percentage points", "0.4%"), q) == ["0.4%"]     # a percentage change is a different figure
+    assert unsupported("It fell by 0.4 percentage points.", q) == ["0.4%"]             # neither percentage is shown
+    assert unsupported("It was 93.32%.\n\nA fall of 0.4 percentage points from 93.70%.", q) == ["0.4%"]
+    assert unsupported(ok + "\n\nRevenue fell 0.4%.", q) == ["0.4%"]                    # the same number used for something else
+    assert unsupported("It was 93.32%, against 95.70%, a rise of 2.4 percentage points.", q) == ["95.70%", "2.4%"]
+
+
 # ---- ratios
 
 def test_ratio_wording_is_not_flagged():

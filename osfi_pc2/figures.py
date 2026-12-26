@@ -2,6 +2,9 @@
 
 This catches figures the model worked out in its head. It can't tell whether a query
 was the right one, so it adds to reading the SQL and doesn't replace it.
+
+A gap in percentage points is fine without a query, if it is the difference between two percentages
+in the same paragraph that queries did return.
 """
 import re
 from decimal import Decimal
@@ -27,7 +30,7 @@ def unsupported(text, queries, question=""):
     """Return the figures in the text, as written, that match nothing the queries returned."""
     cells = set(_cells(queries))
     asked = {m[0].strip().lower() for m in NUM.finditer(question)}
-    out = []
+    missing, returned = [], []   # returned: the percentages a query gave, by paragraph
     for m in NUM.finditer(text):
         raw, word = m[1].rstrip(","), (m[2] or "").lower()
         dollar = text[:m.start()].rstrip().endswith("$")
@@ -42,7 +45,7 @@ def unsupported(text, queries, question=""):
         if percent and number == 100 and re.search(r"\b(above|below|over|under)\s+$", text[:m.start()], re.I):
             continue
         half = 0.5 * 10 ** -(len(raw.split(".")[1]) if "." in raw else 0) + 1e-9
-        ok = False
+        ok, paragraph = False, text.count("\n\n", 0, m.start())
         for v, in_dollars in cells:
             if percent:
                 forms = (v, v * 100)
@@ -56,9 +59,18 @@ def unsupported(text, queries, question=""):
                 forms = (v, v * 1000, v / 1000, v / 1e6)
             if any(abs(number - f) <= half for f in forms):
                 ok = True
-                break
+                if not percent:
+                    break
+                returned += [(paragraph, f) for f in forms if abs(number - f) <= half]
         if not ok:
             shown = ("$" if dollar else "") + raw + (" " + word if word else "") + ("%" if percent else "")
-            if shown not in out:
-                out.append(shown)
+            points = percent and re.match(r"[\s-]*percentage[\s-]+points?\b", text[m.end(1):], re.I)
+            missing.append((shown, paragraph, number, half, points))
+    out = []
+    for shown, paragraph, number, half, points in missing:
+        near = [f for where, f in returned if where == paragraph]
+        if points and any(abs(abs(a - b) - number) <= half for a in near for b in near):
+            continue
+        if shown not in out:
+            out.append(shown)
     return out
