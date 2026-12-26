@@ -28,9 +28,16 @@ Q1_2024_WARNING = ("Q1 2024 balance sheets have filing errors. TD Direct Insuran
 
 INCOME_2024_WARNING = ("The Q1 2024 income statements have filing errors, which overstate OSFI's Canadian total. TD Direct Insurance Inc. repeats Security "
                        "National Insurance Company's figures, and TD General Insurance Company repeats its revenue and insurance expenses. "
+                       "So industry revenue for Q1 2024 is too high, and a fall from it to a later quarter is overstated or not real. "
                        "Q2 2024 on its own is misstated the other way, because Q1 is subtracted. Year-to-date figures from Q2 2024 on are not affected.")
 YTD_WARNING = ("Year-to-date figures already include the earlier quarters of that year, so never add them across quarters. "
                "Add quarter_only_thousands instead, or use the Q4 year-to-date figure for a full year.")
+
+# Breaks in the industry's figures. Each matters when a result compares a quarter before it with one on or after it.
+NEW_FILERS_BREAK = ("This comparison crosses Q1 2024, when six TD and RBC insurers start reporting, so part of any rise comes from more companies "
+                    "reporting. Say so in the answer.")
+Q4_2025_BREAK = ("This comparison crosses Q4 2025, when OSFI's Canadian total on page 40.08 falls, mostly in bonds, while the companies' own figures rise. "
+                 "OSFI's file does not explain it. Say so in the answer.")
 
 
 class QueryError(Exception):
@@ -109,7 +116,20 @@ def _warning(nodes, rows):
         funcs = {str(n.get("function_name", "")).lower() for n in nodes}
         if "year_to_date_thousands" in cols and funcs & {"sum", "avg"} and sum(bool(re.fullmatch(r"q[1-4] 20\d\d", s)) for s in seen) != 1:
             out.append(YTD_WARNING)
+    if tables & {"industry_totals", "industry_balance_sheet", "industry_income_statement"} and not ("1000013" in seen and "1000012" not in seen):
+        ends = {_quarter_end(s) for s in seen} - {None}
+        if ends and min(ends) < "2024-03-31" <= max(ends):
+            out.append(NEW_FILERS_BREAK)
+        if "industry_totals" in tables and ends and min(ends) < "2025-12-31" <= max(ends):
+            out.append(Q4_2025_BREAK)
     return " ".join(out) or None
+
+
+def _quarter_end(text):
+    """'q3 2026' or '2026-09-30' -> '2026-09-30'. None for anything else."""
+    if m := re.fullmatch(r"q([1-4]) (20\d\d)", text):
+        return m[2] + {"1": "-03-31", "2": "-06-30", "3": "-09-30", "4": "-12-31"}[m[1]]
+    return text if re.fullmatch(r"20\d\d-(03-31|06-30|09-30|12-31)", text) else None
 
 
 def _sums_companies(nodes):

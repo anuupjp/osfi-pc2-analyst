@@ -354,6 +354,19 @@ def test_income_warnings(con):
 
 
 @needs_db
+def test_industry_comparisons_across_a_break_are_flagged(con):
+    s = "SELECT quarter, value_thousands FROM industry_totals WHERE total_id='{}' AND code='P400827935' AND quarter IN ({})"
+    both = run(con, s.format("1000012", "'Q3 2023','Q3 2026'")).warning
+    assert "crosses Q1 2024" in both and "crosses Q4 2025" in both
+    assert run(con, s.format("1000012", "'Q2 2026','Q3 2026'")).warning is None
+    assert run(con, s.format("1000013", "'Q3 2023','Q3 2026'")).warning is None      # foreign insurers have neither break
+    by_date = run(con, "SELECT max(value_thousands) FROM industry_totals WHERE total_id='1000012' AND code='P400827935' AND quarter_end IN (DATE '2025-09-30', DATE '2026-09-30')")
+    assert "crosses Q4 2025" in by_date.warning and "crosses Q1 2024" not in by_date.warning
+    revenue = "SELECT quarter, year_to_date_thousands FROM industry_income_statement WHERE code='P922209901' AND quarter IN ('Q1 2024','Q1 2025')"
+    assert "not real" in run(con, revenue).warning
+
+
+@needs_db
 def test_income_answers_agree_with_app_database(con):
     q = {x["id"]: x["expected"] for x in json.loads((ROOT / "evals/income_questions.json").read_text("utf-8"))}
     q[15] = json.loads((ROOT / "evals/questions.json").read_text("utf-8"))[14]["expected"]

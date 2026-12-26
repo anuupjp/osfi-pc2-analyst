@@ -110,8 +110,17 @@ Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to 
 
 ## Results
 
-**Balance sheets and income statements.** Added on 2026-12-25 and not yet tested with Claude. The scores below are from before that. Question 15,
-on investment income, was then right to decline. Now that the data covers it, the expected answer is a figure.
+**With balance sheets and income statements.** All 54 questions were run once on 2026-12-25 with Haiku 5.5. It was the first run of the 20 new ones, 10 for
+each statement. All 54 main answers were correct, for US$0.122 in total and 5.3 seconds on average. Every answer was read by hand, and three had a remark
+that was wrong or missing:
+
+- Question 53: it rightly said the fall in revenue from Q1 2024 to Q1 2025 can't be trusted, but added that the true fall may be larger. The filing
+  errors make Q1 2024 too high, so the true fall is smaller, if there was one.
+- Question 32: it left out two known breaks in the data when comparing Q3 2023 with Q3 2026.
+- Question 5: it called page 40.08 figures unconsolidated, which doesn't hold for every insurer.
+
+The app was then changed to address these. The scores below are from before the statements were added. Question 15, on investment income, was then right to
+decline. Now that the data covers it, the expected answer is a figure.
 
 **Current version.** After changes that added a note on federal bonds and aimed to reduce wrong side remarks, all 34 questions were run again once
 on 2026-12-24 with Haiku 5.5: 34 of 34 correct, US$0.061 in total, 5.7 seconds on average. Every answer was read by hand. The three wrong side remarks

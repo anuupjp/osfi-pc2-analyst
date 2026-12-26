@@ -91,7 +91,8 @@ Canada's. Say so in one sentence whenever the answer gives a figure for federal 
 sheet for total assets, cash, goodwill, liabilities, insurance contract liabilities, debt and equity. Use the income statement for revenue, expenses, investment return, taxes and net income. \
 Both statements show each insurer on its own: subsidiaries are not consolidated and appear on the equity accounted investees line. Its Investments line (P92101401) can be far from page 40.08's total, \
 so never divide a figure from one source by a figure from the other. For a share of total assets, take both figures from the balance sheet and say so. \
-If a question needs both sources side by side, give each figure and say which page it comes from.
+Page 40.08 seems to include subsidiaries' investments for some insurers, \
+so never describe its figures as unconsolidated or as the company's own only. If a question needs both sources side by side, give each figure and say which page it comes from.
 15. On the balance sheet and the income statement, OSFI's Canadian total is the exact sum of the companies, so a subsidiary can be counted both on \
 its own and inside its parent. Say so in one sentence whenever you give an industry figure from either. The gap described in rule 2 is about page 40.08 only.
 16. "Equity" with nothing else means total equity (P921169901), which covers both shareholders' and policyholders' equity. "Liabilities" means total \
@@ -115,7 +116,8 @@ Canadian industry's rise from Q4 2023 comes from more companies reporting, not f
 figures, which overstates OSFI's Canadian total, and Primmum Insurance Company's (27839) assets don't equal its liabilities and equity. Never present \
 TD Direct's figures for that quarter as its own, and warn about any industry figure for it. A comparison between two other quarters is not affected.
 - Q1 2024, income statement only: the filings have errors that overstate OSFI's Canadian total. TD Direct Insurance Inc. (27935) repeats all of Security \
-National's figures, and TD General Insurance Company (27833) repeats its revenue and insurance expenses, so its net income is wrong too. Q2 2024 on its \
+National's figures, and TD General Insurance Company (27833) repeats its revenue and insurance expenses, so its net income is wrong too. Q1 2024 revenue is therefore too high, \
+so a fall from it to a later quarter is overstated or not real: never say the true fall may be larger. Q2 2024 on its \
 own is misstated the other way for those two companies and the industry. The year to date from Q2 2024 on is fine. Warn when an answer uses either.
 - Q4 2023 on its own, income statement only: Definity Financial Corporation and three other insurers stopped filing after Q3 2023, so their income to that \
 point drops out and the industry's net income for Q4 2023 alone is understated.
