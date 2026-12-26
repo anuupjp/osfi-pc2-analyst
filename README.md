@@ -10,8 +10,8 @@ the answer with every query behind it.
 
 *A real answer from the 2026-12-24 test run.*
 
-The app was asked 54 test questions once each on Haiku 5.5, for US$0.12 in total. All 54 main answers were correct, but three had a wrong or missing
-side remark, which led to a few last fixes. [See the results](#results).
+The app was asked 64 test questions once each on Haiku 5.5, for about US$0.16 in total. All 64 main answers were correct, but three had a wrong
+side remark. [See the results](#results).
 
 ## Does the insurance knowledge help?
 
@@ -39,11 +39,13 @@ From the two statements the app also works out nine **ratios** for each insurer 
 net insurance service ratio and the operating combined ratio, plus an investment yield and a return on equity. OSFI doesn't publish these. The formulas
 are in [DEFINITIONS.md](DEFINITIONS.md#ratios).
 
+**No API key?** Pick one of 12 ready-made answers in the first tab. They are real answers from a test run, word for word, and their SQL runs again on the data when you open one.
+
 A second tab shows every line by quarter for any company or the whole industry. A third ranks insurers side by side on one ratio, with the change from a
 year earlier. Neither uses Claude, so they cost nothing.
 Not affiliated with or endorsed by OSFI.
 
-**[Try it in your browser](https://osfi-pc2-analyst.streamlit.app/)**. The two tables are free and need no sign-in. Asking questions needs your own Anthropic API key.
+**[Try it in your browser](https://osfi-pc2-analyst.streamlit.app/)**. The ready-made answers and the two tables are free and need no sign-in. Asking your own questions needs your own Anthropic API key.
 The app sleeps when nobody has used it for a while, so it may need a minute to wake up.
 
 ![The All quarters table, with the Canadian industry's investments by line and quarter](docs/all-quarters.png)

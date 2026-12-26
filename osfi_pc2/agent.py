@@ -164,6 +164,7 @@ class Answer:
     unsupported: list = field(default_factory=list)   # figures in the text that no query returned
     seconds: float = 0.0
     cost_usd: float = 0.0
+    saved: str = ""   # for a ready-made answer, the date Claude wrote it
     tokens: dict = field(default_factory=lambda: dict(input=0, output=0, cache_read=0, cache_write=0))
 
 

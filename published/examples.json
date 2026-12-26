@@ -1,0 +1,145 @@
+[
+  {
+    "id": 5,
+    "label": "Largest investors",
+    "question": "List the five Canadian companies with the largest total investments in Q3 2026.",
+    "answer": "In Q3 2026, the five Canadian companies with the largest total investments were:\n\n1. Aviva Insurance Company of Canada: C$10.75 billion (10,752,766 thousand)\n2. Definity Insurance Company: C$8.68 billion (8,682,202 thousand)\n3. The Wawanesa Mutual Insurance Company: C$7.89 billion (7,894,968 thousand)\n4. Co-operators General Insurance Company: C$7.87 billion (7,874,974 thousand)\n5. Intact Insurance Company: C$7.04 billion (7,038,386 thousand)\n\nThese figures come from page 40.08, which for some insurers may include subsidiaries' investments, so they are not necessarily the company's own holdings alone.",
+    "sql": [
+      "SELECT company_id, company_name, reported_name, value_thousands\nFROM company_investments\nWHERE quarter = 'Q3 2026'\n  AND company_group = 'Canadian'\n  AND code = 'P400889935'\nORDER BY value_thousands DESC\nLIMIT 5",
+      "SELECT company_name, value_thousands, ROUND(value_thousands / 1000000.0, 2) AS c_dollars_billions\nFROM company_investments\nWHERE quarter = 'Q3 2026'\n  AND company_group = 'Canadian'\n  AND code = 'P400889935'\nORDER BY value_thousands DESC\nLIMIT 5"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 14,
+    "label": "Why the totals don't match",
+    "question": "If you add up total investments for every Canadian company in Q3 2026, does it match OSFI's Canadian total? By how much does it differ?",
+    "answer": "No, they don't match. For Q3 2026, the 56 Canadian companies' total investments on page 40.08 add up to **C$93.71 billion** (93,706,446.97 thousand). OSFI's published Canadian total is **C$82.65 billion** (82,648,577.31 thousand). The companies exceed OSFI's total by **C$11.06 billion** (11,057,869.66 thousand), about 13.4% of OSFI's figure.\n\nOSFI's own total is the authoritative industry figure. The likely cause is that parents and subsidiaries both report the same investments, but OSFI does not confirm this.",
+    "sql": [
+      "SELECT\n  (SELECT SUM(value_thousands) FROM company_investments WHERE quarter = 'Q3 2026' AND company_group = 'Canadian' AND code = 'P400889935') AS companies_sum_thousands,\n  (SELECT COUNT(DISTINCT company_id) FROM company_investments WHERE quarter = 'Q3 2026' AND company_group = 'Canadian' AND code = 'P400889935') AS companies_count,\n  (SELECT SUM(value_thousands) FROM industry_totals WHERE quarter = 'Q3 2026' AND total_id = '1000012' AND code = 'P400889935') AS osfi_canadian_total_thousands",
+      "SELECT\n  (SELECT SUM(value_thousands) FROM company_investments WHERE quarter = 'Q3 2026' AND company_group = 'Canadian' AND code = 'P400889935')\n  - (SELECT SUM(value_thousands) FROM industry_totals WHERE quarter = 'Q3 2026' AND total_id = '1000012' AND code = 'P400889935') AS difference_thousands,\n  ROUND(100.0 * ((SELECT SUM(value_thousands) FROM company_investments WHERE quarter = 'Q3 2026' AND company_group = 'Canadian' AND code = 'P400889935')\n  - (SELECT SUM(value_thousands) FROM industry_totals WHERE quarter = 'Q3 2026' AND total_id = '1000012' AND code = 'P400889935'))\n  / (SELECT SUM(value_thousands) FROM industry_totals WHERE quarter = 'Q3 2026' AND total_id = '1000012' AND code = 'P400889935'), 1) AS difference_pct_of_osfi"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 48,
+    "label": "Highest net income",
+    "question": "Which five Canadian insurers had the highest net income for the year to date at Q3 2026?",
+    "answer": "In the year to date at Q3 2026, the five Canadian insurers with the highest net income were:\n\n1. **Intact Insurance Company**: C$1,165.2 million (C$1,165,220 thousand)\n2. **Northbridge General Insurance Corporation**: C$420.9 million (C$420,902 thousand)\n3. **The Wawanesa Mutual Insurance Company**: C$259.2 million (C$259,226 thousand)\n4. **Allstate Insurance Company of Canada**: C$239.2 million (C$239,151 thousand)\n5. **Co-operators General Insurance Company**: C$237.6 million (C$237,619 thousand)\n\nThese are year-to-date figures from OSFI's filings. For Q3 2026 alone, Intact earned C$240.1 million, while Wawanesa, Allstate and Co-operators each had a net loss for that quarter alone.",
+    "sql": [
+      "SELECT ROW_NUMBER() OVER (ORDER BY year_to_date_thousands DESC) AS \"#\", company_id, company_name, reported_name, year_to_date_thousands, quarter_only_thousands FROM company_income_statement WHERE quarter = 'Q3 2026' AND code = 'P922299901' AND year_to_date_thousands IS NOT NULL ORDER BY year_to_date_thousands DESC LIMIT 5"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 34,
+    "label": "Intact or Aviva?",
+    "question": "Which had the better combined ratio in Q3 2026, Aviva Insurance Company of Canada or Intact Insurance Company?",
+    "answer": "**Intact Insurance Company had the better operating combined ratio in Q3 2026.** Its quarterly ratio was 94.1%, against 99.1% for Aviva Insurance Company of Canada, a gap of about 5.0 percentage points. Over the last four quarters, Intact was at 89.9% and Aviva at 96.2%, a gap of about 6.3 percentage points. Both are below 100%, so both were profitable on this measure. Lower is better.\n\n- **Quarter alone (Q3 2026):** Intact's insurance revenue was about C$3.49 billion and Aviva's about C$1.87 billion.\n- **Last four quarters:** Intact 89.9%, Aviva 96.2%.\n\nThe company names matched Intact Insurance Company (company_id 27906) and Aviva Insurance Company of Canada (27896). The tool returned no caution on either ratio.\n\nThese ratios are worked out by this app from OSFI's Canadian insurer statements, not published by OSFI. The operating combined ratio is the net insurance service ratio plus the general and operating expense ratio, both divided by total insurance revenue. This follows a 2025 proposal by the Insurance Bureau of Canada. Insurers' own published combined ratios usually differ, because many use undiscounted claims or revenue after reinsurance.",
+    "sql": [
+      "SELECT DISTINCT company_id, company_name, reported_name FROM company_ratios WHERE company_name ILIKE '%aviva%' OR reported_name ILIKE '%aviva%' OR company_name ILIKE '%intact%' OR reported_name ILIKE '%intact%'",
+      "SELECT company_name, quarter, period, ratio, percent, caution, numerator_thousands, denominator_thousands FROM company_ratios WHERE company_id IN ('27896','27906') AND quarter = 'Q3 2026' AND ratio ILIKE '%combined%' AND period IN ('quarter','last four quarters') ORDER BY company_name, period, ratio"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 62,
+    "label": "Industry combined ratio",
+    "question": "How did the Canadian industry's operating combined ratio in Q3 2026 alone compare with Q3 2025 alone?",
+    "answer": "In Q3 2026 alone, the Canadian industry's operating combined ratio was 97.97%, up from 91.36% in Q3 2025 alone. That is a rise of 6.60 percentage points, so the industry's underwriting result was weaker in the latest quarter. Over the last four quarters the ratio was 93.32% at Q3 2026 and 93.70% at Q3 2025, a fall of 0.38 percentage points.\n\nThis ratio is worked out by this app from OSFI's statements, not published by OSFI. It is the net insurance service ratio plus the general and operating expense ratio, both divided by total insurance revenue. Insurers' own published combined ratios usually differ, because many use undiscounted claims or revenue after reinsurance. The data has no caution flag for either quarter.",
+    "sql": [
+      "SELECT quarter, quarter_end, period, ratio, percent, caution\nFROM industry_ratios\nWHERE ratio = 'Operating combined ratio'\n  AND quarter IN ('Q3 2025', 'Q3 2026')\n  AND period IN ('quarter', 'last four quarters')\nORDER BY quarter_end, period",
+      "SELECT\n  max(percent) FILTER (WHERE quarter = 'Q3 2026' AND period = 'quarter') - max(percent) FILTER (WHERE quarter = 'Q3 2025' AND period = 'quarter') AS change_quarter_pp,\n  max(percent) FILTER (WHERE quarter = 'Q3 2026' AND period = 'last four quarters') - max(percent) FILTER (WHERE quarter = 'Q3 2025' AND period = 'last four quarters') AS change_l4q_pp\nFROM industry_ratios\nWHERE ratio = 'Operating combined ratio'\n  AND quarter IN ('Q3 2025', 'Q3 2026')\n  AND period IN ('quarter', 'last four quarters')"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 57,
+    "label": "Three insurers ranked",
+    "question": "Rank Aviva Insurance Company of Canada, Intact Insurance Company and The Wawanesa Mutual Insurance Company by operating combined ratio for the year to date at Q3 2026, best first.",
+    "answer": "**Ranking, operating combined ratio, year to date at Q3 2026 (best first):**\n\n1. **Intact Insurance Company**: 91.59%\n2. **Aviva Insurance Company of Canada**: 96.07%\n3. **The Wawanesa Mutual Insurance Company**: 100.53%\n\nBelow 100% is a profit on this measure and above 100% is a loss, so Intact and Aviva are under 100% and Wawanesa is slightly above it. None of the three has a caution flag.\n\nTotal insurance revenue for the year to date, which the ratio is divided by:\n- Intact: C$10.17 billion (C$10,166,004 thousand)\n- Aviva Insurance Company of Canada: C$5.52 billion (C$5,518,565 thousand)\n- Wawanesa: C$2.97 billion (C$2,969,778 thousand)\n\nThe ratio is worked out by this app from OSFI's filings, not published by OSFI. It is the net insurance service ratio plus the general and operating expense ratio, both divided by total insurance revenue. Insurers' own published combined ratios often differ, because many use undiscounted claims or revenue after reinsurance.",
+    "sql": [
+      "SELECT DISTINCT company_id, company_name, reported_name FROM company_ratios WHERE company_name ILIKE '%Aviva%' OR reported_name ILIKE '%Aviva%' OR company_name ILIKE '%Intact%' OR reported_name ILIKE '%Intact%' OR company_name ILIKE '%Wawanesa%' OR reported_name ILIKE '%Wawanesa%' ORDER BY company_name",
+      "SELECT company_name, percent, period, caution, numerator_thousands, denominator_thousands FROM company_ratios WHERE ratio = 'Operating combined ratio' AND quarter = 'Q3 2026' AND period = 'year to date' AND company_id IN ('27896','27906','27990') ORDER BY percent"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 59,
+    "label": "Two yields compared",
+    "question": "Compare the 2025 investment yields of Co-operators General Insurance Company and The Wawanesa Mutual Insurance Company.",
+    "answer": "In 2025, Wawanesa's investment yield was 9.04%, above Co-operators General's 6.13%. Both figures are for the four quarters ended Q4 2025, the full year 2025.\n\n- **Co-operators General Insurance Company:** 6.13%. Investment return was C$391.8 million, on average cash, investments and investment properties of C$6.39 billion.\n- **The Wawanesa Mutual Insurance Company:** 9.04%. Investment return was C$675.6 million, on average cash, investments and investment properties of C$7.47 billion.\n\nThe ratio is investment return divided by average cash, investments and investment properties. This app calculated it from OSFI's figures; OSFI does not publish it. The yield includes market gains and losses, and leaves out stakes in affiliates and their income. Neither insurer has a caution on this ratio.",
+    "sql": [
+      "SELECT DISTINCT company_id, company_name, reported_name FROM company_ratios WHERE company_name ILIKE '%co-operators%' OR reported_name ILIKE '%co-operators%' OR company_name ILIKE '%wawanesa%' OR reported_name ILIKE '%wawanesa%'",
+      "SELECT r.quarter, r.quarter_end, r.company_name, r.period, r.ratio, r.percent, r.numerator_thousands, r.denominator_thousands, r.caution FROM company_ratios r WHERE r.company_id IN ('27874','27990') AND r.ratio = 'Investment yield' AND r.period = 'last four quarters' AND r.quarter IN ('Q4 2025') ORDER BY r.company_name"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 60,
+    "label": "Is this yield fair?",
+    "question": "Is Intact Insurance Company's investment yield for 2025 a fair measure of its investments, and what is it?",
+    "answer": "**No, it is not a fair measure.** The tool's warning says 77% of this insurer's cash and investments are stakes in affiliates, which the yield leaves out. The 17.6% figure therefore describes only the remaining part of its investments.\n\nFor the full year 2025 (the four quarters to Q4 2025), Intact Insurance Company's investment yield is **17.64%**. Investment return was C$648.5 million (648,512 thousand), against average cash, investments and investment properties of C$3.68 billion (3,675,833 thousand).\n\nThe ratio is worked out by this app from OSFI's filing, not published by OSFI. It is investment return divided by average cash, investments and investment properties, and it includes market gains and losses.",
+    "sql": [
+      "SELECT DISTINCT company_id, company_name, reported_name FROM company_ratios WHERE company_name ILIKE '%intact%' OR reported_name ILIKE '%intact%'",
+      "SELECT quarter, quarter_end, period, ratio, percent, numerator_thousands, denominator_thousands, caution FROM company_ratios WHERE company_id = '27906' AND ratio = 'Investment yield' AND period = 'last four quarters' AND quarter IN ('Q4 2025') ORDER BY quarter_end"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 47,
+    "label": "Revenue growth in 2025",
+    "question": "How much did the Canadian industry's total insurance revenue grow from full-year 2024 to full-year 2025, in dollars and percent?",
+    "answer": "The Canadian industry's total insurance revenue rose by about C$1.97 billion, or 2.94%, from full-year 2024 to full-year 2025.\n\n- **Full-year 2024** (Q4 2024 year to date): C$67,189,358.71 thousand (about C$67.19 billion)\n- **Full-year 2025** (Q4 2025 year to date): C$69,163,284.76 thousand (about C$69.16 billion)\n- **Change:** +C$1,973,926.05 thousand (about +C$1.97 billion), or +2.94%\n\nThese are OSFI's Canadian industry totals from the income statement. OSFI's total is the exact sum of the companies, so a subsidiary can be counted both on its own and inside its parent. The percentage is worked out by this app from OSFI's figures; OSFI does not publish it.",
+    "sql": [
+      "SELECT quarter, quarter_end, total_name, code, line, year_to_date_thousands, quarter_only_thousands FROM industry_income_statement WHERE code = 'P922209901' AND quarter IN ('Q4 2024', 'Q4 2025') ORDER BY quarter_end",
+      "SELECT max(year_to_date_thousands) FILTER (quarter = 'Q4 2025') - max(year_to_date_thousands) FILTER (quarter = 'Q4 2024') AS change_thousands, round(100.0 * (max(year_to_date_thousands) FILTER (quarter = 'Q4 2025') - max(year_to_date_thousands) FILTER (quarter = 'Q4 2024')) / max(year_to_date_thousands) FILTER (quarter = 'Q4 2024'), 2) AS change_pct FROM industry_income_statement WHERE code = 'P922209901' AND quarter IN ('Q4 2024', 'Q4 2025')"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 33,
+    "label": "Corporate or provincial bonds",
+    "question": "At the end of Q3 2026, did the Canadian industry hold more in provincial government bonds or in corporate bonds, and how much in each?",
+    "answer": "At the end of Q3 2026, the Canadian industry held more in corporate bonds than in provincial government bonds. Corporate bonds were about C$28.90 billion (C$28,904,272.65 thousand), and provincial government bonds were about C$13.54 billion (C$13,538,156.06 thousand). That is a gap of about C$15.37 billion.\n\n- **Corporate bonds** combine public and private issuers, both investment grade and below investment grade. OSFI's total for the four lines is used.\n- **Provincial government bonds** show only an investment-grade line for Q3 2026. OSFI reported nothing on the below-investment-grade provincial line.\n\nThese figures are OSFI's industry totals from page 40.08, at balance sheet value (column 35).",
+    "sql": [
+      "SELECT code, asset_class, detail, credit_grade, level, measure, label, value_thousands\nFROM industry_totals\nWHERE quarter = 'Q3 2026' AND total_id = '1000012'\nAND code IN ('P400812035','P400813035','P400814035','P400815035','P400816035','P400817035','P400818035','P400819035','P400819935','P400811035','P400811535')\nORDER BY code",
+      "SELECT\n SUM(value_thousands) FILTER (WHERE detail = 'Government - Provincial') AS provincial_total_thousands,\n SUM(value_thousands) FILTER (WHERE detail LIKE 'Corporate%') AS corporate_total_thousands,\n SUM(value_thousands) FILTER (WHERE detail = 'Government - Provincial') - SUM(value_thousands) FILTER (WHERE detail LIKE 'Corporate%') AS provincial_minus_corporate\nFROM industry_totals\nWHERE quarter = 'Q3 2026' AND total_id = '1000012'\nAND code IN ('P400812035','P400813035','P400816035','P400817035','P400818035','P400819035')"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 29,
+    "label": "Biggest foreign insurers",
+    "question": "What share of all foreign P&C insurers' total investments did the three largest foreign companies hold together at the end of Q3 2026?",
+    "answer": "At the end of Q3 2026, the three largest foreign P&C insurers held about **48.5%** of OSFI's total foreign P&C investments. Their combined investments were C$24.34 billion (C$24,337,970.09 thousand) out of OSFI's foreign total of C$50.15 billion (C$50,149,066.17 thousand).\n\nThe three companies, by total investments (page 40.08, total balance sheet value):\n1. Lloyd's Underwriters: C$18.92 billion (18,918,376 thousand)\n2. Liberty Mutual Insurance Company: C$2.78 billion (2,777,758 thousand)\n3. Hannover Rück SE: C$2.64 billion (2,641,836.09 thousand)\n\nThe denominator is OSFI's published foreign total, not a sum of the companies. The share is worked out by this app, not published by OSFI. Page 40.08 may include some subsidiaries' investments for certain insurers, so these figures should not be read as holdings of the company alone.",
+    "sql": [
+      "SELECT company_id, company_name, reported_name, value_thousands, RANK() OVER (ORDER BY value_thousands DESC) AS rnk\nFROM company_investments\nWHERE quarter = 'Q3 2026' AND company_group = 'Foreign' AND code = 'P400889935'\nORDER BY value_thousands DESC\nLIMIT 200",
+      "SELECT quarter, quarter_end, total_id, total_name, code, value_thousands\nFROM industry_totals\nWHERE quarter = 'Q3 2026' AND total_id = '1000013' AND code = 'P400889935'",
+      "WITH top3 AS (\n  SELECT SUM(value_thousands) AS top3_sum FROM (\n    SELECT value_thousands FROM company_investments\n    WHERE quarter = 'Q3 2026' AND company_group = 'Foreign' AND code = 'P400889935'\n    ORDER BY value_thousands DESC LIMIT 3)\n), osfi AS (\n  SELECT value_thousands AS osfi_total FROM industry_totals\n  WHERE quarter = 'Q3 2026' AND total_id = '1000013' AND code = 'P400889935'\n)\nSELECT top3.top3_sum, osfi.osfi_total, 100.0 * top3.top3_sum / osfi.osfi_total AS share_pct\nFROM top3, osfi"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  },
+  {
+    "id": 44,
+    "label": "Something the data can't answer",
+    "question": "What were Lloyd's Underwriters' total assets at the end of Q3 2026?",
+    "answer": "I can't find Lloyd's Underwriters' total assets in this data. The balance sheet covers Canadian insurers only, and a search of the balance sheet company table for \"lloyd\" returned no matches. Foreign insurers' balance sheets are not included, so I can't give a figure for Q3 2026 or any other quarter.",
+    "sql": [
+      "SELECT DISTINCT company_id, company_name, reported_name FROM company_balance_sheet WHERE company_name ILIKE '%lloyd%' OR reported_name ILIKE '%lloyd%'"
+    ],
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-26"
+  }
+]

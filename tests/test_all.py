@@ -817,6 +817,38 @@ assert not app.exception and len(app.tabs) == 3
     assert done.returncode == 0, done.stderr[-500:]
 
 
+def test_ready_made_answers_still_hold():
+    """On the published data, each saved answer passes its check and states no figure its queries don't return."""
+    from evals.save_examples import CHOSEN, problem, questions
+    from osfi_pc2.config import PUBLISHED_PATH
+    from osfi_pc2.examples import load_examples
+    saved, asked = load_examples(), questions()
+    assert list(saved) == list(CHOSEN.values()) and not {9, 18, 42} & set(CHOSEN)    # those three had a wrong side remark
+    with connect(PUBLISHED_PATH) as con:
+        for e in saved.values():
+            assert e["question"] == asked[e["id"]]["question"]
+            assert problem(con, e, asked[e["id"]]["expected"]) is None, e["label"]
+
+
+@needs_db
+def test_app_ready_made_answer_needs_no_key(monkeypatch):
+    import anthropic
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **k: pytest.fail("a ready-made answer must not call Claude"))
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    pick = lambda label: app.selectbox(key="example").select(label).run()
+    pick("Intact or Aviva?")
+    assert not app.exception and not app.warning and "better combined ratio" in app.subheader[0].value
+    assert any("Saved answer" in c.value for c in app.caption) and not any("US$" in c.value for c in app.caption) and len(app.code) == 2
+    pick("Largest investors")
+    assert "five Canadian companies" in app.subheader[0].value
+    # Asking your own question closes it, so its answer can't be taken for the new question's
+    app.text_area[0].set_value("Total investments?")
+    app.button[0].click().run()
+    assert not app.exception and "ready-made" in app.warning[0].value and not app.code
+
+
 @needs_db
 def test_app_shows_answer_and_sql(monkeypatch):
     import anthropic

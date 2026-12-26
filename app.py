@@ -12,6 +12,7 @@ from osfi_pc2.browse import (HIGH_IS_FIRST, balance_by_quarter, balance_choices,
                              earlier_names, income_by_quarter, measures, ratios_by_quarter)
 from osfi_pc2.config import DEFAULT_MODEL, PRICES, ROW_CAP, data_path, is_web
 from osfi_pc2.dictionary import IBC_PAPER, PERIODS, RATIOS
+from osfi_pc2.examples import load_examples, open_example
 from osfi_pc2.query import connect, for_reader
 
 NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6"}
@@ -48,7 +49,7 @@ with st.sidebar:
         key = st.text_input("Anthropic API key", type="password", help="Kept in memory for this session only. Never saved.")
     st.caption("Questions are billed to your Anthropic account.")
     if is_web():
-        st.caption("Only the Ask a question tab needs a key. The two tables are free. Your key passes through this app's server to reach Anthropic, "
+        st.caption("Only your own questions need a key. The ready-made answers and the two tables are free. Your key passes through this app's server to reach Anthropic, "
                    "so if you'd rather not enter it here, [run the app on your own computer](https://github.com/anuupjp/osfi-pc2-analyst).")
 
 # On a phone a full-width name column would hide the figures beside it. Tap a cell to see the whole name.
@@ -173,15 +174,36 @@ with compare_tab:
     if len(flagged):
         st.warning("Not ranked:\n\n" + "\n".join(f"- {n}: {w}".replace("$", "\\$") for n, w in zip(flagged["Insurer"], flagged["Warning"])))
 
+examples = load_examples()
+
+
+def show_example():
+    """Open the ready-made answer that was picked, or close it when the list is cleared."""
+    st.session_state.pop("answer", None)
+    if label := st.session_state.example:
+        with closing(connect()) as con:
+            st.session_state.answer = open_example(con, examples[label])
+
+
+def close_example():
+    st.session_state.example = None
+    if getattr(st.session_state.get("answer"), "saved", ""):
+        del st.session_state["answer"]
+
+
 with ask_tab:
+    if examples:
+        st.selectbox("Ready-made answers, free and with no key needed", list(examples), index=None, placeholder=f"Pick one of {len(examples)} questions",
+                     key="example", on_change=show_example, filter_mode=None)     # no filter, so phones don't open the keyboard
+    under_examples = st.container()     # a ready-made answer opens here, in sight of the list on a phone
     with st.form("ask"):
-        question = st.text_area("Your question", placeholder="Which five Canadian insurers had the largest total investments in Q3 2026?")
-        go = st.form_submit_button("Ask")
+        question = st.text_area("Your own question, with your Anthropic API key", placeholder="Which five Canadian insurers had the largest total investments in Q3 2026?")
+        go = st.form_submit_button("Ask", on_click=close_example)
 
     if go and not question.strip():
         st.warning("Please enter a question.")
     elif go and not key:
-        st.warning("Please enter your Anthropic API key in the sidebar.")
+        st.warning("Please enter your Anthropic API key in the sidebar." + (" Or pick a ready-made answer above, which needs no key." if examples else ""))
     elif go:
         st.session_state.pop("answer", None)
         con = connect()
@@ -201,30 +223,34 @@ with ask_tab:
 
     a = st.session_state.get("answer")
     if a:
-        st.subheader(a.question)
-        if a.problem:
-            st.warning(a.problem)
-        if a.unsupported:
-            st.warning("Check these figures. No query below returned them: " + ", ".join(a.unsupported).replace("$", "\\$"))
-        # Escape $ so Streamlit doesn't read dollar amounts as maths
-        st.markdown(re.sub(r"\\?\$", r"\\$", a.text))
-        st.subheader("SQL used")
-        if not a.queries:
-            st.write("No SQL was run.")
-        for i, q in enumerate(a.queries, 1):
-            st.code(q.sql, language="sql")
-            if q.error:
-                if any(later.error is None for later in a.queries[i:]):
-                    st.caption(f"Query {i} had a mistake, so nothing came back from it. Claude saw the error and carried on with the next query.")
-                    with st.expander("Error details"):
-                        st.text(q.error)
-                else:
-                    st.error(f"Query {i} failed: {q.error}")
-                continue
-            if q.warning:
-                text, small = for_reader(q, a.queries)
-                (st.caption if small else st.warning)(text.replace("$", "\\$"))
-            st.dataframe(pd.DataFrame(q.rows, columns=q.columns), hide_index=True, alt=f"Result of query {i}")
-            if q.truncated:
-                st.info(f"Only the first {ROW_CAP} rows are shown.")
-        st.caption(f"{NAMES[a.model]} | {a.seconds:.1f} s | about US${a.cost_usd:.4f} | values in C$ thousands")
+        saved = getattr(a, "saved", "")
+        with under_examples if saved else st.container():
+            st.subheader(a.question)
+            if saved:
+                st.caption(f"Saved answer, written by {NAMES[a.model].split(' (')[0]} on {saved}, with its main figures checked against OSFI's file. The queries below ran again just now.")
+            if a.problem:
+                st.warning(a.problem)
+            if a.unsupported:
+                st.warning("Check these figures. No query below returned them: " + ", ".join(a.unsupported).replace("$", "\\$"))
+            # Escape $ so Streamlit doesn't read dollar amounts as maths
+            st.markdown(re.sub(r"\\?\$", r"\\$", a.text))
+            st.subheader("SQL used")
+            if not a.queries:
+                st.write("No SQL was run.")
+            for i, q in enumerate(a.queries, 1):
+                st.code(q.sql, language="sql")
+                if q.error:
+                    if any(later.error is None for later in a.queries[i:]):
+                        st.caption(f"Query {i} had a mistake, so nothing came back from it. Claude saw the error and carried on with the next query.")
+                        with st.expander("Error details"):
+                            st.text(q.error)
+                    else:
+                        st.error(f"Query {i} failed: {q.error}")
+                    continue
+                if q.warning:
+                    text, small = for_reader(q, a.queries)
+                    (st.caption if small else st.warning)(text.replace("$", "\\$"))
+                st.dataframe(pd.DataFrame(q.rows, columns=q.columns), hide_index=True, alt=f"Result of query {i}")
+                if q.truncated:
+                    st.info(f"Only the first {ROW_CAP} rows are shown.")
+            st.caption("Values in C$ thousands, ratios in percent" if saved else f"{NAMES[a.model]} | {a.seconds:.1f} s | about US${a.cost_usd:.4f} | values in C$ thousands")

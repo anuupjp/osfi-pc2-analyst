@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "data" / "pc2.duckdb"                 # what the loader builds on this computer
 PUBLISHED_PATH = ROOT / "published" / "pc2.duckdb"     # a copy kept in the repository, so the app works without a download
+EXAMPLES_PATH = ROOT / "published" / "examples.json"   # ready-made answers
 
 
 def is_web():
