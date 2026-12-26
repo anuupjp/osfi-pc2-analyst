@@ -817,6 +817,31 @@ assert not app.exception and len(app.tabs) == 3
     assert done.returncode == 0, done.stderr[-500:]
 
 
+@needs_db
+def test_several_visitors_at_once():
+    """Overlapping connections share one database. Each must open, work and stay locked, also after another one closes."""
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import closing
+    import duckdb
+
+    def visit(_):
+        with closing(connect(PUBLISHED_PATH)) as con:
+            for change in ("SET enable_external_access = true", "SET lock_configuration = false"):
+                with pytest.raises(duckdb.Error):
+                    con.execute(change)
+            return len(run(con, GOOD).rows)
+
+    first = connect(PUBLISHED_PATH)
+    second = connect(PUBLISHED_PATH)
+    first.close()
+    assert run(second, GOOD).rows
+    with ThreadPoolExecutor(8) as pool:
+        assert set(pool.map(visit, range(80))) == {1}
+    second.close()
+    with ThreadPoolExecutor(8) as pool:                  # now with moments when no connection is open
+        assert set(pool.map(visit, range(80))) == {1}
+
+
 def test_ready_made_answers_still_hold():
     """On the published data, each saved answer passes its check and states no figure its queries don't return."""
     from evals.save_examples import CHOSEN, problem, questions

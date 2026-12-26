@@ -75,8 +75,19 @@ class Result:
 
 def connect(db_path=None):
     con = duckdb.connect(str(db_path or data_path()), read_only=True, config={"enable_external_access": "false"})
-    con.execute("SET lock_configuration = true")
+    # Connections open at the same time share one database, so another visitor's may have locked the settings already
+    try:
+        con.execute("SET lock_configuration = true")
+    except duckdb.InvalidInputException:
+        if not _locked(con):
+            con.close()
+            raise
     return con
+
+
+def _locked(con):
+    locked, outside = con.execute("SELECT current_setting('lock_configuration'), current_setting('enable_external_access')").fetchone()
+    return locked and not outside
 
 
 def _walk(node):
