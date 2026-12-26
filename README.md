@@ -252,7 +252,12 @@ finished. Nothing in this app was changed between writing them and running them,
 ## Web version
 
 `web/streamlit_app.py` starts the version for [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud). It reads the
-included data and ignores any API key set on the server, so visitors use their own key to ask questions. The two tables need no key.
+included data and ignores an `ANTHROPIC_API_KEY` set on the server, so visitors use their own key to ask questions. The two tables need no key.
+
+**Free questions (off by default).** Add a secret named `DEMO_API_KEY` in the app's settings, and visitors without a key can ask a few questions that
+you pay for: 3 per visit and 25 a day for everyone together, always on Haiku 5.5. The limits are in `osfi_pc2/config.py`. The counts are kept in memory, so
+they start again when the app restarts, and the count per visit when the page is refreshed. Use a key from a separate workspace with a monthly spend limit,
+because that limit always holds.
 After loading a new quarter, copy `data/pc2.duckdb` to `published/pc2.duckdb`. A test checks that the two hold the same data.
 
 ## Credit

@@ -23,6 +23,11 @@ QUERY_TIMEOUT_S = 20
 MAX_TOOL_ROUNDS = 8
 
 DEFAULT_MODEL = "claude-haiku-5-5"
+
+# Free questions on the web version, asked with the owner's key. They are off unless the server has a DEMO_API_KEY secret.
+FREE_PER_DAY = 25           # all visitors together
+FREE_PER_VISIT = 3
+FREE_MAX_LENGTH = 500       # characters in one question
 # USD per million tokens: input, output, cache read, cache write (5 min).
 # Source: platform.claude.com/docs pricing, read 2026-12-24.
 PRICES = {

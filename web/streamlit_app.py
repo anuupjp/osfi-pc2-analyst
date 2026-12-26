@@ -1,6 +1,7 @@
 """Starting file for the public web version on Streamlit Community Cloud. On your own computer, run app.py instead.
 
-It differs in two ways: it reads the prepared data in published/, and it never uses an API key set on the server, so visitors can't spend the owner's money.
+It differs in two ways: it reads the prepared data in published/, and it ignores an ANTHROPIC_API_KEY set on the server, so visitors can't spend the
+owner's money by accident. A DEMO_API_KEY secret turns on a few free questions a day, see osfi_pc2/quota.py.
 """
 import importlib
 import os

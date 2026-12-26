@@ -10,10 +10,11 @@ import streamlit as st
 from osfi_pc2.agent import ask
 from osfi_pc2.browse import (HIGH_IS_FIRST, balance_by_quarter, balance_choices, by_quarter, choices, compare_choices, compare_insurers,
                              earlier_names, income_by_quarter, measures, ratios_by_quarter)
-from osfi_pc2.config import DEFAULT_MODEL, PRICES, ROW_CAP, data_path, is_web
+from osfi_pc2.config import DEFAULT_MODEL, FREE_MAX_LENGTH, FREE_PER_DAY, FREE_PER_VISIT, PRICES, ROW_CAP, data_path, is_web
 from osfi_pc2.dictionary import IBC_PAPER, PERIODS, RATIOS
 from osfi_pc2.examples import load_examples, open_example
 from osfi_pc2.query import connect, for_reader
+from osfi_pc2.quota import left_today, take_one
 
 NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6"}
 
@@ -39,6 +40,19 @@ if not is_current():
     st.code('python -m osfi_pc2.load --force "path to the full PC2 CSV"', language="powershell")
     st.stop()
 
+
+def demo_key():
+    """The owner's key for a few free questions a day, from the web server's secrets. None anywhere else."""
+    if not is_web():
+        return None
+    try:
+        return str(st.secrets.get("DEMO_API_KEY") or "").strip() or None
+    except FileNotFoundError:       # no secrets are set
+        return None
+
+
+free_key = demo_key()
+
 with st.sidebar:
     models = list(PRICES)
     model = st.selectbox("Claude model", models, index=models.index(DEFAULT_MODEL), format_func=NAMES.get)
@@ -47,9 +61,9 @@ with st.sidebar:
         st.success("Using the API key set on this computer.")
     else:
         key = st.text_input("Anthropic API key", type="password", help="Kept in memory for this session only. Never saved.")
-    st.caption("Questions are billed to your Anthropic account.")
+    st.caption("Questions asked with your key are billed to your Anthropic account." if free_key else "Questions are billed to your Anthropic account.")
     if is_web():
-        st.caption("Only your own questions need a key. The ready-made answers and the two tables are free. Your key passes through this app's server to reach Anthropic, "
+        st.caption(("A few questions a day need no key, and always use Haiku 5.5. With your own key you can ask more and choose the model. " if free_key else "Only your own questions need a key. ") + "The ready-made answers and the two tables are free. Your key passes through this app's server to reach Anthropic, "
                    "so if you'd rather not enter it here, [run the app on your own computer](https://github.com/anuupjp/osfi-pc2-analyst).")
 
 # On a phone a full-width name column would hide the figures beside it. Tap a cell to see the whole name.
@@ -191,25 +205,39 @@ def close_example():
         del st.session_state["answer"]
 
 
+def free_left():
+    """How many free questions this visitor can still ask."""
+    return min(FREE_PER_VISIT - st.session_state.get("free_used", 0), left_today()) if free_key else 0
+
+
 with ask_tab:
     if examples:
         st.selectbox("Ready-made answers, free and with no key needed", list(examples), index=None, placeholder=f"Pick one of {len(examples)} questions",
                      key="example", on_change=show_example, filter_mode=None)     # no filter, so phones don't open the keyboard
     under_examples = st.container()     # a ready-made answer opens here, in sight of the list on a phone
     with st.form("ask"):
-        question = st.text_area("Your own question, with your Anthropic API key", placeholder="Which five Canadian insurers had the largest total investments in Q3 2026?")
+        question = st.text_area("Your own question" if free_key else "Your own question, with your Anthropic API key", placeholder="Which five Canadian insurers had the largest total investments in Q3 2026?")
         go = st.form_submit_button("Ask", on_click=close_example)
+    free_note = st.empty()
 
     if go and not question.strip():
         st.warning("Please enter a question.")
-    elif go and not key:
-        st.warning("Please enter your Anthropic API key in the sidebar." + (" Or pick a ready-made answer above, which needs no key." if examples else ""))
+    elif go and not key and free_left() > 0 and len(question) > FREE_MAX_LENGTH:
+        st.warning(f"Please keep a free question under {FREE_MAX_LENGTH} characters, or enter your own key in the sidebar.")
+    elif go and not key and not (free_left() > 0 and take_one()):
+        used_up = "" if not free_key else "Today's free questions are used up. " if left_today() == 0 else "You have used your free questions for this visit. "
+        st.warning(used_up + "Please enter your Anthropic API key in the sidebar." + (" Or pick a ready-made answer above, which needs no key." if examples else ""))
     elif go:
         st.session_state.pop("answer", None)
+        free = not key
+        if free:        # counted before asking, and not given back after an error, so the limit always holds
+            st.session_state.free_used = st.session_state.get("free_used", 0) + 1
         con = connect()
         try:
             with st.spinner("Querying the data..."):
-                st.session_state.answer = ask(anthropic.Anthropic(api_key=key), con, question.strip(), model)
+                st.session_state.answer = ask(anthropic.Anthropic(api_key=free_key if free else key), con, question.strip(), DEFAULT_MODEL if free else model)
+        except (anthropic.APIStatusError, anthropic.APIConnectionError) if free else ():      # the owner's account is no business of a visitor's
+            st.error("Free questions aren't available right now. Please try again later, or enter your own key in the sidebar.")
         except anthropic.AuthenticationError:
             st.error("Anthropic rejected the API key. Check it and try again.")
         except anthropic.RateLimitError:
@@ -220,6 +248,10 @@ with ask_tab:
             st.error("Could not reach Anthropic. Check your internet connection.")
         finally:
             con.close()
+
+    if free_key and not key:
+        free_note.caption(f"Free questions left: {free_left()} of {FREE_PER_VISIT} for this visit. All visitors share {FREE_PER_DAY} a day. "
+                          "They go to Anthropic through this app's account, so don't include personal information.")
 
     a = st.session_state.get("answer")
     if a:

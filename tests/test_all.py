@@ -855,6 +855,96 @@ def test_ready_made_answers_still_hold():
             assert problem(con, e, asked[e["id"]]["expected"]) is None, e["label"]
 
 
+@pytest.fixture
+def web(monkeypatch):
+    """The web version with the owner's key set, a fresh count, and a record of every key and model used."""
+    import anthropic
+    from streamlit.testing.v1 import AppTest
+    from osfi_pc2 import quota
+    monkeypatch.setenv("OSFI_PC2_WEB", "1")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setitem(quota._count, "used", 0)
+    calls = []
+
+    def client(api_key):
+        c = FakeClient(("tool_use", sql_call(GOOD)), DONE)
+        create = c.create
+        c.create = lambda **kw: calls.append((api_key, kw["model"])) or create(**kw)
+        return c
+
+    monkeypatch.setattr(anthropic, "Anthropic", client)
+
+    def visit(key="owner-key"):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+        if key:
+            app.secrets["DEMO_API_KEY"] = key
+        return app.run()
+
+    def question(app, text="Total investments?"):
+        app.text_area[0].set_value(text)
+        app.button[0].click().run()
+        assert not app.exception
+        return " ".join(w.value for w in app.warning)
+
+    return NS(visit=visit, ask=question, calls=calls, quota=quota)
+
+
+def test_app_free_questions_stop_at_the_visit_limit(web):
+    app = web.visit()
+    app.sidebar.selectbox[0].set_value("claude-opus-5-6").run()                 # a free question stays on Haiku
+    for left in (2, 1, 0):
+        assert web.ask(app) == "" and app.code[0].value == GOOD
+        assert any(f"left: {left} of 3" in c.value for c in app.caption)
+    assert "for this visit" in web.ask(app)
+    assert set(web.calls) == {("owner-key", "claude-haiku-5-5")} and len(web.calls) == 6 and web.quota.left_today() == 22
+    app.sidebar.text_input[0].set_value("visitor-key").run()                   # their own key has no limit, and isn't counted
+    assert web.ask(app) == "" and web.calls[-1] == ("visitor-key", "claude-opus-5-6") and web.quota.left_today() == 22
+
+
+def test_app_free_questions_stop_at_the_day_limit(web, monkeypatch):
+    from datetime import date
+    first, second = web.visit(), web.visit()
+    web.quota.left_today()
+    web.quota._count["used"] = 24
+    assert web.ask(first) == ""
+    assert "Today's free questions are used up" in web.ask(second) and len(web.calls) == 2
+    monkeypatch.setattr(web.quota, "_today", lambda: date(2030, 1, 1))
+    assert web.quota.left_today() == 25
+
+
+def test_app_free_questions_are_off_without_the_owners_key(web, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-for-visitors")
+    app = web.visit(key=None)
+    assert "enter your Anthropic API key" in web.ask(app) and not web.calls
+    monkeypatch.delenv("OSFI_PC2_WEB")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert "enter your Anthropic API key" in web.ask(web.visit()) and not web.calls     # the secret counts on the web version only
+
+
+def test_app_free_question_hides_account_errors(web, monkeypatch):
+    import anthropic
+    import httpx2
+    app = web.visit()
+
+    def refuse(**kw):
+        reply = httpx2.Response(400, request=httpx2.Request("POST", "https://example.test"))
+        raise anthropic.BadRequestError("workspace spend limit reached, see billing", response=reply, body=None)
+
+    monkeypatch.setattr(anthropic, "Anthropic", lambda api_key: NS(messages=NS(create=refuse)))
+    web.ask(app)
+    assert "aren't available right now" in app.error[0].value and "billing" not in app.error[0].value and web.quota.left_today() == 24
+    assert "under 500 characters" in web.ask(app, "x" * 501) and web.quota.left_today() == 24
+    app.sidebar.text_input[0].set_value("visitor-key").run()
+    web.ask(app)
+    assert "spend limit" in app.error[0].value               # about their own account, so they see the reason
+
+
+def test_free_questions_never_go_over_when_asked_together(web):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(16) as pool:
+        assert sum(pool.map(lambda _: web.quota.take_one(), range(400))) == 25
+
+
 @needs_db
 def test_app_ready_made_answer_needs_no_key(monkeypatch):
     import anthropic
