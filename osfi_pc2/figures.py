@@ -18,6 +18,9 @@ def _cells(queries):
                 for name, v in zip(q.columns, row):
                     if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool):
                         yield abs(float(v)), "dollar" in name.lower()
+                    elif isinstance(v, str):     # a caution can state a percentage
+                        for p in re.findall(r"(\d+(?:\.\d+)?)%", v):
+                            yield float(p), False
 
 
 def unsupported(text, queries, question=""):
@@ -35,6 +38,9 @@ def unsupported(text, queries, question=""):
         if not (dollar or percent or word or "," in raw) or m[0].strip().lower() in asked:
             continue
         number = float(raw.replace(",", ""))
+        # "Below 100% is a profit" is the break-even line, not a figure from the data
+        if percent and number == 100 and re.search(r"\b(above|below|over|under)\s+$", text[:m.start()], re.I):
+            continue
         half = 0.5 * 10 ** -(len(raw.split(".")[1]) if "." in raw else 0) + 1e-9
         ok = False
         for v, in_dollars in cells:

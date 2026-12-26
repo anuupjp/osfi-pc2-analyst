@@ -13,6 +13,8 @@ def number_in_text(want, text):
     want = abs(want)
     if want == 0 and re.search(r"\b(no|none|zero)\b", text, re.I):
         return True
+    if want == 1 and re.search(r"\bone (canadian )?(insurer|company)\b", text, re.I):
+        return True
     for m in NUM.finditer(text):
         raw = m[1].replace(",", "")
         scale = SCALE.get((m[2] or "").lower())

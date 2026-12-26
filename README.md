@@ -123,8 +123,12 @@ Add `--all` to compare Haiku 5.5, Sonnet 5.6 and Opus 5.6, or `--everything` to 
 
 ## Results
 
-**Ratios.** Added after the runs below and not yet tested with Claude. Question 34 asks for a combined ratio, which the app was then right to decline.
-The expected answer is now a figure.
+**Ratios.** Added after the runs below and not yet tested in the app itself. On 2026-12-25, a Haiku 5.5 helper in Claude Code answered the ten ratio
+questions and question 34, using the app's rules and query check but not the app's own code for calling Claude. All 11 main answers were correct when read
+by hand. It answered them in one conversation, so this is weaker evidence than a run of the app. Two answers had a loose remark: question 64 described the
+net insurance service ratio as divided by revenue twice over, and question 62 drew a conclusion about the trend that the figures don't settle.
+The run also showed that the app would have warned about "100%" and "77%" in correct answers, and that the scoring missed "one" written as a word.
+Both are fixed. Question 34 asks for a combined ratio, which the app was right to decline before. The expected answer is now a figure.
 
 **With balance sheets and income statements.** All 54 questions were run once on 2026-12-25 with Haiku 5.5. It was the first run of the 20 new ones, 10 for
 each statement. All 54 main answers were correct, for US$0.122 in total and 5.3 seconds on average. Every answer was read by hand, and three had a remark

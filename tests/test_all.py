@@ -469,6 +469,16 @@ def test_definitions_page_is_up_to_date(con):
 
 # ---- ratios
 
+def test_ratio_wording_is_not_flagged():
+    q = NS(error=None, columns=["percent", "caution"], rows=[(17.6426, "Misleading: 77% of this insurer's cash and investments is stakes in affiliates")])
+    assert unsupported("The yield is 17.64%, but 77% is stakes in affiliates. Below 100% is a profit.", [q]) == []
+    assert unsupported("The yield is 18.9%. It holds 100% in bonds, and 78% in affiliates.", [q]) == ["18.9%", "100%", "78%"]
+
+
+def test_a_count_of_one_can_be_a_word():
+    assert number_in_text(1, "One Canadian insurer was above that level") and not number_in_text(1, "Two insurers were, and no one else")
+
+
 @needs_db
 def test_ratio_answers_agree_with_app_database(con):
     """The expected answers were worked out from the raw CSV by separate SQL."""
