@@ -786,6 +786,23 @@ def test_app_web_version(monkeypatch):
 
 
 @needs_db
+def test_web_version_survives_an_update_while_running():
+    """In a process of its own, because it damages the loaded package on purpose."""
+    import subprocess
+    code = """
+import os
+os.environ["OSFI_PC2_WEB"] = "1"
+import osfi_pc2.query
+del osfi_pc2.query.for_reader   # the server still holds a copy from before this function existed
+from streamlit.testing.v1 import AppTest
+app = AppTest.from_file(os.path.join(os.getcwd(), "web", "streamlit_app.py"), default_timeout=40).run()
+assert not app.exception and len(app.tabs) == 3
+"""
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr[-500:]
+
+
+@needs_db
 def test_app_shows_answer_and_sql(monkeypatch):
     import anthropic
     from streamlit.testing.v1 import AppTest
