@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--balance", action="store_true", help="use balance_questions.json")
     ap.add_argument("--everything", action="store_true", help="use all four lists")
     ap.add_argument("--income", action="store_true", help="use income_questions.json")
+    ap.add_argument("--draft", action="store_true", help="also run questions whose expected answers aren't verified yet")
     a = ap.parse_args()
     lists = ["questions", "new_questions", "balance_questions", "income_questions"]
     picked = lists if a.everything else [n for n, on in zip(lists[1:], (a.new, a.balance, a.income)) if on] or lists[:1]
@@ -46,7 +47,9 @@ def main():
         if len(questions) != len(set(a.only)):
             sys.exit("Not run: --only takes question numbers from the list.")
     waiting = [q["id"] for q in questions if not q["verified"]]
-    if waiting:
+    if waiting and a.draft:
+        print(f"Draft run. A person hasn't verified the expected answers to these yet: {waiting}")
+    elif waiting:
         sys.exit(f"Not run: these answers haven't been verified yet: {waiting}")
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key and sys.stdin.isatty():
