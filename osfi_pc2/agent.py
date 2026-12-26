@@ -58,7 +58,7 @@ company_ratios: one row per quarter, company, period and ratio. Canadian insurer
   quarter, quarter_end, company_id, company_name, reported_name, period ('quarter', 'year to date' or 'last four quarters'), ratio, percent,
   numerator_thousands, denominator_thousands, caution (NULL when there is none)
 industry_ratios: the same ratios on OSFI's Canadian total. Same columns, but total_id (always '1000012') instead of the company columns.
-ratio_definitions: one row per ratio. Columns are ratio, formula, source and divided_by. The formulas are also listed at the end, so you rarely need it.
+Each ratio's formula is in the list at the end of these instructions, so never query for it.
 
 RULES
 1. Get every figure from run_sql. Never answer with a number from memory, and don't add facts about a company that aren't in the data.
@@ -171,9 +171,9 @@ def system_prompt(con) -> str:
     rows = con.execute("SELECT code, label, level FROM line_items ORDER BY code").fetchall()
     lines = con.execute("SELECT code, section || ': ' || line, level FROM balance_sheet_lines ORDER BY code").fetchall()
     income = con.execute("SELECT code, section || ': ' || line, level || ', ' || effect FROM income_statement_lines ORDER BY code").fetchall()
-    ratios = con.execute("SELECT ratio, formula, divided_by FROM ratio_definitions ORDER BY position").fetchall()
+    ratios = con.execute("SELECT ratio, formula, source FROM ratio_definitions ORDER BY position").fetchall()
     show = lambda items: "\n".join(f"{c} | {l} | {lv}" for c, l, lv in items)
-    return f"{RULES}Page 40.08, investments\n{show(rows)}\n\nPages 92.10 and 92.11, balance sheet\n{show(lines)}\n\nPages 92.22 and 92.42, income statement\n{show(income)}\n\nRatios: name, formula, divided by\n{show(ratios)}"
+    return f"{RULES}Page 40.08, investments\n{show(rows)}\n\nPages 92.10 and 92.11, balance sheet\n{show(lines)}\n\nPages 92.22 and 92.42, income statement\n{show(income)}\n\nRatios: name, formula, where the formula comes from\n{show(ratios)}"
 
 
 def _plain(v):

@@ -147,6 +147,9 @@ hand, and three had a wrong side remark:
 - Question 18: it called a fall from Q4 2023 to Q1 2024 a rise, then corrected itself in the next sentence.
 - Question 9: it said it added five categories of bonds, but there are three.
 
+Since that run, the instructions no longer describe the table of ratio formulas, because Claude twice made a mistake querying it and already has the
+formulas. The questions haven't been rerun with that change.
+
 **With balance sheets and income statements.** All 54 questions were run once on 2026-12-25 with Haiku 5.5. It was the first run of the 20 new ones, 10 for
 each statement. All 54 main answers were correct, for US$0.122 in total and 5.3 seconds on average. Every answer was read by hand, and three had a remark
 that was wrong or missing:

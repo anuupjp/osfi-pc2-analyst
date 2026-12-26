@@ -12,7 +12,7 @@ from osfi_pc2.browse import (HIGH_IS_FIRST, balance_by_quarter, balance_choices,
                              earlier_names, income_by_quarter, measures, ratios_by_quarter)
 from osfi_pc2.config import DEFAULT_MODEL, PRICES, ROW_CAP, data_path, is_web
 from osfi_pc2.dictionary import IBC_PAPER, PERIODS, RATIOS
-from osfi_pc2.query import connect
+from osfi_pc2.query import connect, for_reader
 
 NAMES = {"claude-haiku-5-5": "Haiku 5.5 (lowest cost)", "claude-sonnet-5-6": "Sonnet 5.6", "claude-opus-5-6": "Opus 5.6"}
 
@@ -222,7 +222,8 @@ with ask_tab:
                     st.error(f"Query {i} failed: {q.error}")
                 continue
             if q.warning:
-                st.warning(q.warning)
+                text, small = for_reader(q, a.queries)
+                (st.caption if small else st.warning)(text.replace("$", "\\$"))
             st.dataframe(pd.DataFrame(q.rows, columns=q.columns), hide_index=True, alt=f"Result of query {i}")
             if q.truncated:
                 st.info(f"Only the first {ROW_CAP} rows are shown.")

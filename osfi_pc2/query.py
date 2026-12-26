@@ -45,6 +45,20 @@ Q4_2025_BREAK = ("This comparison crosses Q4 2025, when OSFI's Canadian total on
                  "OSFI's file does not explain it. Say so in the answer.")
 
 
+
+def for_reader(result, queries):
+    """A result's warning in words for the person reading, and whether it is only a small note. The originals speak to Claude."""
+    text = (result.warning or "").replace(" Say so in the answer.", "")
+    if CAUTION_WARNING not in text:
+        return text, False
+    others = text.replace(CAUTION_WARNING, "").strip()
+    if any("caution" in q.columns for q in queries):
+        note = "This query used ratios without their caution marks. Another query here shows the marks in its caution column."
+        return " ".join(filter(None, [others, note])), not others
+    note = "This query used ratios without checking which ones the app marks as misleading, so read them with care. The All quarters table shows any marks."
+    return " ".join(filter(None, [others, note])), False
+
+
 class QueryError(Exception):
     """The query was refused or failed. The message is safe to show to the model."""
 

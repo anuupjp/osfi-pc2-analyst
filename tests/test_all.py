@@ -815,6 +815,25 @@ def test_app_stays_calm_about_a_query_claude_corrected(monkeypatch):
 
 
 @needs_db
+def test_app_words_the_caution_warning_for_the_reader(monkeypatch):
+    import anthropic
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    where = "FROM industry_ratios WHERE ratio = 'Operating combined ratio' AND period = 'quarter' AND quarter IN ('Q3 2025', 'Q3 2026')"
+    checked, change = f"SELECT quarter, percent, caution {where}", f"SELECT max(percent) - min(percent) AS change {where}"
+    for queries, small in (([checked, change], True), ([change], False)):
+        replies = [("tool_use", sql_call(q)) for q in queries]
+        monkeypatch.setattr(anthropic, "Anthropic", lambda **k: FakeClient(*replies, DONE))
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+        app.text_area[0].set_value("Combined ratio in Q3 2026?")
+        app.button[0].click().run()
+        shown = " ".join(x.value for x in [*app.caption, *app.warning])
+        assert not app.exception and "before you answer" not in shown
+        assert any("caution marks" in c.value for c in app.caption) == small
+        assert any("read them with care" in w.value for w in app.warning) != small
+
+
+@needs_db
 def test_app_warns_about_a_figure_no_query_returned(monkeypatch):
     import anthropic
     from streamlit.testing.v1 import AppTest
